@@ -1,8 +1,28 @@
 import { PrismaClient } from '@prisma/client';
+import { PrismaLibSQL } from '@prisma/adapter-libsql';
+import { createClient } from '@libsql/client';
 import fs from 'fs';
 import path from 'path';
 
-function getDatabaseUrl(): string {
+const globalForPrisma = globalThis as unknown as {
+  prisma: PrismaClient | undefined;
+};
+
+function createPrismaClient(): PrismaClient {
+  const url = process.env.TURSO_DATABASE_URL || process.env.DATABASE_URL;
+  const authToken = process.env.TURSO_AUTH_TOKEN;
+
+  // Turso / libSQL cloud connection
+  if (url && (url.startsWith('libsql://') || url.startsWith('https://'))) {
+    const libsql = createClient({
+      url,
+      authToken,
+    });
+    const adapter = new PrismaLibSQL(libsql);
+    return new PrismaClient({ adapter });
+  }
+
+  // Vercel serverless /tmp fallback
   if (process.env.VERCEL) {
     const tmpDb = '/tmp/dev.db';
     if (!fs.existsSync(tmpDb)) {
@@ -21,24 +41,25 @@ function getDatabaseUrl(): string {
         }
       }
     }
-    return `file:${tmpDb}`;
+    return new PrismaClient({
+      datasources: {
+        db: {
+          url: `file:${tmpDb}`,
+        },
+      },
+    });
   }
-  return process.env.DATABASE_URL || 'file:./dev.db';
-}
 
-const globalForPrisma = globalThis as unknown as {
-  prisma: PrismaClient | undefined;
-};
-
-export const db =
-  globalForPrisma.prisma ??
-  new PrismaClient({
+  // Local development fallback
+  return new PrismaClient({
     datasources: {
       db: {
-        url: getDatabaseUrl(),
+        url: url?.startsWith('file:') ? url : 'file:./dev.db',
       },
     },
-    log: process.env.NODE_ENV === 'development' ? ['error', 'warn'] : ['error'],
   });
+}
+
+export const db = globalForPrisma.prisma ?? createPrismaClient();
 
 if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = db;
