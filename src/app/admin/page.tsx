@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { HelpCircle, FileCheck2, Users, ClipboardCheck, ArrowRight, Plus } from 'lucide-react';
 
+export const dynamic = 'force-dynamic';
+
 export default async function AdminHomePage() {
   const [questionCount, templateCount, sessionCount, completedCount, pendingGradingCount] =
     await Promise.all([
