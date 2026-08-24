@@ -1,5 +1,5 @@
 import { PrismaClient } from '@prisma/client';
-import { PrismaLibSQL } from '@prisma/adapter-libsql';
+import { PrismaLibSql } from '@prisma/adapter-libsql';
 import { createClient } from '@libsql/client';
 import fs from 'fs';
 import path from 'path';
@@ -14,11 +14,10 @@ function createPrismaClient(): PrismaClient {
 
   // Turso / libSQL cloud connection
   if (url && (url.startsWith('libsql://') || url.startsWith('https://'))) {
-    const libsql = createClient({
+    const adapter = new PrismaLibSql({
       url,
       authToken,
     });
-    const adapter = new PrismaLibSQL(libsql);
     return new PrismaClient({ adapter });
   }
 
