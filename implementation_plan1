@@ -1,0 +1,671 @@
+# Vezapp Candidate Assessment Platform — Implementation Plan
+
+> **Reference:** [PROJECT_INSTRUCTIONS.md](file:///c:/Projects/vezapp-candidates-test/PROJECT_INSTRUCTIONS.md)
+
+---
+
+## Architecture Decision: Next.js Full-Stack Monolith
+
+I recommend **Next.js 14 (App Router)** as the full-stack framework for this project. This satisfies the spec's allowance for "a full-stack framework like Next.js if that simplifies routing between Admin and Candidate views" and gives us:
+
+- **Unified codebase** — no separate frontend/backend repos to coordinate.
+- **File-based routing** — clean separation of `/admin/*` and `/test/*` routes.
+- **API Routes** — server-side logic (DB access, SQL sandbox, auth) lives alongside the frontend.
+- **React Server Components** — efficient server-rendered pages for the admin dashboard.
+- **TypeScript** throughout.
+- **Tailwind CSS** for utility-based, minimal styling per the spec.
+
+**Database:** Prisma ORM + SQLite (`better-sqlite3` driver) for the main application database, plus a separate raw SQLite file for the candidate SQL sandbox.
+
+---
+
+## Project Structure (Final)
+
+```
+vezapp-candidates-test/
+├── public/
+│   └── branding/
+│       └── vezapp-logo.png          # Placeholder logo
+├── prisma/
+│   ├── schema.prisma                # Main DB schema
+│   ├── migrations/                  # Auto-generated migrations
+│   └── seed.ts                      # Seed: admin user, sample questions, sandbox data
+├── sandbox/
+│   ├── schema.sql                   # Sandbox table definitions
+│   └── seed.sql                     # Sandbox sample data (employees, orders, customers)
+├── src/
+│   ├── app/
+│   │   ├── layout.tsx               # Root layout (font, global providers)
+│   │   ├── page.tsx                 # Landing / redirect
+│   │   ├── globals.css              # Tailwind base + custom tokens
+│   │   ├── admin/
+│   │   │   ├── layout.tsx           # Admin shell (sidebar nav, auth guard)
+│   │   │   ├── page.tsx             # Admin dashboard home
+│   │   │   ├── login/page.tsx       # Admin login
+│   │   │   ├── questions/
+│   │   │   │   ├── page.tsx         # Question bank list (filterable by category)
+│   │   │   │   ├── new/page.tsx     # Create question form
+│   │   │   │   └── [id]/page.tsx    # Edit question
+│   │   │   ├── tests/
+│   │   │   │   ├── page.tsx         # Test templates list
+│   │   │   │   └── new/page.tsx     # Test builder
+│   │   │   ├── candidates/
+│   │   │   │   ├── page.tsx         # Candidate list + session status
+│   │   │   │   └── [id]/page.tsx    # Individual candidate report
+│   │   │   ├── results/
+│   │   │   │   └── page.tsx         # Results dashboard (all candidates)
+│   │   │   └── grading/
+│   │   │       └── page.tsx         # Manual grading queue
+│   │   ├── test/
+│   │   │   ├── [accessCode]/
+│   │   │   │   ├── page.tsx         # Test landing / start screen
+│   │   │   │   ├── take/page.tsx    # Test-taking flow (all sections)
+│   │   │   │   └── submitted/page.tsx # Thank-you screen
+│   │   └── api/
+│   │       ├── auth/
+│   │       │   ├── login/route.ts
+│   │       │   └── logout/route.ts
+│   │       ├── questions/
+│   │       │   └── route.ts         # CRUD for questions
+│   │       ├── tests/
+│   │       │   └── route.ts         # CRUD for test templates
+│   │       ├── candidates/
+│   │       │   └── route.ts         # CRUD for candidates + session mgmt
+│   │       ├── sandbox/
+│   │       │   └── run/route.ts     # Execute candidate SQL query
+│   │       ├── scoring/
+│   │       │   └── route.ts         # Auto-score + manual grade endpoints
+│   │       ├── grading/
+│   │       │   └── route.ts         # Manual grading queue data
+│   │       └── export/
+│   │           └── pdf/route.ts     # PDF generation
+│   ├── components/
+│   │   ├── ui/                      # Reusable primitives (Button, Input, Card, Modal, Badge, Table)
+│   │   ├── admin/                   # Admin-specific components
+│   │   ├── test/                    # Candidate test-taking components
+│   │   │   ├── McqQuestion.tsx
+│   │   │   ├── ShortAnswerQuestion.tsx
+│   │   │   ├── SqlEditor.tsx        # Syntax-highlighted SQL input + Run button
+│   │   │   ├── SqlResultTable.tsx   # Render query result set
+│   │   │   ├── ExcelGrid.tsx        # Mini spreadsheet display
+│   │   │   ├── FormulaInput.tsx     # Formula input box
+│   │   │   ├── Timer.tsx            # Countdown timer with warnings
+│   │   │   └── ProgressBar.tsx      # "Question X of Y" + bar
+│   │   └── layout/
+│   │       ├── AdminSidebar.tsx
+│   │       ├── AdminHeader.tsx
+│   │       └── TestHeader.tsx       # Minimal header for candidate view
+│   ├── lib/
+│   │   ├── db.ts                    # Prisma client singleton
+│   │   ├── sandbox.ts               # Sandbox SQLite manager (create, run, destroy)
+│   │   ├── auth.ts                  # Password hashing, session/cookie helpers
+│   │   ├── scoring.ts               # Auto-scoring logic (MCQ, SQL, Excel)
+│   │   ├── excel-evaluator.ts       # Excel formula pattern matching + evaluation
+│   │   └── pdf.ts                   # PDF generation logic
+│   ├── config/
+│   │   └── branding.ts              # Logo path, accent color, app name constants
+│   └── types/
+│       └── index.ts                 # Shared TypeScript types/interfaces
+├── tailwind.config.ts
+├── next.config.js
+├── package.json
+├── tsconfig.json
+└── README.md
+```
+
+---
+
+## Database Schema (Prisma)
+
+```prisma
+model Admin {
+  id            String   @id @default(cuid())
+  username      String   @unique
+  passwordHash  String
+  createdAt     DateTime @default(now())
+}
+
+model Question {
+  id                String   @id @default(cuid())
+  category          String   // "mysql_theory" | "mysql_practical" | "excel_formula" | "powerbi_looker"
+  questionType      String   // "mcq" | "short_answer" | "sql_query" | "formula"
+  difficulty        String   // "easy" | "medium" | "hard"
+  questionText      String
+  options           String?  // JSON array for MCQ options
+  correctAnswer     String?  // For MCQ/short answer
+  expectedResultSet String?  // JSON for SQL practical (expected query output)
+  schemaReference   String?  // Schema hint shown to candidate for SQL questions
+  sampleGridData    String?  // JSON for Excel formula questions (mini spreadsheet data)
+  acceptableFormulas String? // JSON array of acceptable formula patterns
+  explanation       String?  // Shown in report
+  orderSensitive    Boolean  @default(false) // For SQL: whether row order matters
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  testQuestions     TestQuestion[]
+  responses         CandidateResponse[]
+}
+
+model TestTemplate {
+  id               String   @id @default(cuid())
+  name             String
+  description      String?
+  timeLimitMinutes Int      @default(60)
+  mysqlTheoryCount Int      @default(6)
+  mysqlPracticalCount Int   @default(6)
+  excelFormulaCount Int     @default(6)
+  powerbiCount     Int      @default(6)
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  testQuestions    TestQuestion[]
+  sessions         TestSession[]
+}
+
+model TestQuestion {
+  id             String       @id @default(cuid())
+  testTemplateId String
+  questionId     String
+  sectionOrder   Int          // Order within the test
+  testTemplate   TestTemplate @relation(fields: [testTemplateId], references: [id])
+  question       Question     @relation(fields: [questionId], references: [id])
+
+  @@unique([testTemplateId, questionId])
+}
+
+model TestSession {
+  id              String    @id @default(cuid())
+  accessCode      String    @unique // Unique link/code for candidate
+  testTemplateId  String
+  candidateName   String
+  candidateEmail  String?
+  roleAppliedFor  String?
+  status          String    @default("not_started") // "not_started" | "in_progress" | "completed"
+  startedAt       DateTime?
+  submittedAt     DateTime?
+  expiresAt       DateTime  // Time-limited access
+  tabSwitchCount  Int       @default(0) // Anti-cheat: tab switches logged
+  isLocked        Boolean   @default(false) // True after submission
+  createdAt       DateTime  @default(now())
+
+  testTemplate    TestTemplate @relation(fields: [testTemplateId], references: [id])
+  responses       CandidateResponse[]
+}
+
+model CandidateResponse {
+  id              String   @id @default(cuid())
+  sessionId       String
+  questionId      String
+  answer          String?  // Candidate's answer (text, option index, SQL query, formula)
+  queryOutput     String?  // JSON: actual result of running candidate's SQL query
+  queryAttempts   Int      @default(0) // How many times they ran the query
+  isAutoGraded    Boolean  @default(false)
+  autoScore       String?  // "pass" | "fail" | null
+  manualScore     String?  // Admin's manual grade: "pass" | "fail" | "partial" | null
+  manualNotes     String?  // Admin's free-text notes
+  needsManualReview Boolean @default(false)
+  gradedAt        DateTime?
+  createdAt       DateTime @default(now())
+
+  session         TestSession @relation(fields: [sessionId], references: [id])
+  question        Question    @relation(fields: [questionId], references: [id])
+
+  @@unique([sessionId, questionId])
+}
+```
+
+---
+
+## Phase 1 — Project Scaffolding
+
+> **Goal:** Get a runnable Next.js project with Prisma + SQLite, TypeScript, and Tailwind CSS configured.
+
+### Steps
+
+#### [NEW] Project initialization
+- Initialize Next.js 14 with App Router, TypeScript, Tailwind CSS, ESLint via `npx create-next-app`.
+- Install dependencies: `prisma`, `@prisma/client`, `better-sqlite3`, `bcryptjs`, `nanoid` (for access codes), `@types/bcryptjs`.
+
+#### [NEW] [schema.prisma](file:///c:/Projects/vezapp-candidates-test/prisma/schema.prisma)
+- Define the full database schema (all 6 models shown above).
+- Configure SQLite datasource pointing to `./dev.db`.
+
+#### [NEW] [seed.ts](file:///c:/Projects/vezapp-candidates-test/prisma/seed.ts)
+- Create default admin user (`admin` / `vezapp2024` hashed with bcrypt).
+- Seed 24 sample questions (6 per category) with realistic content.
+- Create one sample test template using those questions.
+
+#### [NEW] Sandbox SQL files
+- [schema.sql](file:///c:/Projects/vezapp-candidates-test/sandbox/schema.sql) — `CREATE TABLE` statements for `employees`, `orders`, `customers`.
+- [seed.sql](file:///c:/Projects/vezapp-candidates-test/sandbox/seed.sql) — 10–15 rows per table with realistic sample data.
+
+#### [NEW] [db.ts](file:///c:/Projects/vezapp-candidates-test/src/lib/db.ts)
+- Prisma client singleton with proper connection handling for Next.js dev hot-reload.
+
+#### [NEW] [README.md](file:///c:/Projects/vezapp-candidates-test/README.md)
+- Install & run instructions, default admin credentials, project structure overview.
+
+### Verification
+- `npx prisma migrate dev` runs without errors.
+- `npx prisma db seed` creates admin + sample data.
+- `npm run dev` starts the app on `localhost:3000`.
+
+---
+
+## Phase 2 — Branding & Base Theme
+
+> **Goal:** Establish the visual foundation before building any pages.
+
+### Steps
+
+#### [NEW] [branding.ts](file:///c:/Projects/vezapp-candidates-test/src/config/branding.ts)
+- Export constants: `LOGO_PATH`, `APP_NAME`, `ACCENT_COLOR` (hex), `ACCENT_COLOR_HOVER`.
+- Single source of truth for all branding references.
+
+#### [NEW] [vezapp-logo.png](file:///c:/Projects/vezapp-candidates-test/public/branding/vezapp-logo.png)
+- Generate a clean placeholder logo using the image generation tool.
+
+#### [MODIFY] [globals.css](file:///c:/Projects/vezapp-candidates-test/src/app/globals.css)
+- Define CSS custom properties mapped from branding config: `--accent`, `--accent-hover`, `--bg-primary`, `--bg-secondary`, `--text-primary`, `--text-muted`.
+- Import Inter font from Google Fonts.
+- Set base typography scale (4 sizes: 24px titles, 18px section headers, 14px body, 12px muted).
+
+#### [MODIFY] [tailwind.config.ts](file:///c:/Projects/vezapp-candidates-test/tailwind.config.ts)
+- Extend theme with brand colors, font family, spacing tokens.
+
+#### [NEW] UI primitives in `src/components/ui/`
+- `Button.tsx` — primary, secondary, danger variants; consistent padding/radius.
+- `Input.tsx` — text input with label, error state, helper text.
+- `Card.tsx` — white card with subtle border, padding, optional header.
+- `Badge.tsx` — status badges (Not Started, In Progress, Completed, Pass, Fail).
+- `Modal.tsx` — confirmation dialog.
+- `Table.tsx` — clean data table with header, rows, optional actions column.
+- `Select.tsx` — dropdown select.
+- `Textarea.tsx` — multi-line text input.
+
+#### [NEW] Layout components
+- [AdminSidebar.tsx](file:///c:/Projects/vezapp-candidates-test/src/components/layout/AdminSidebar.tsx) — nav links: Dashboard, Questions, Tests, Candidates, Results, Grading.
+- [AdminHeader.tsx](file:///c:/Projects/vezapp-candidates-test/src/components/layout/AdminHeader.tsx) — logo + "Admin Panel" + logout.
+- [TestHeader.tsx](file:///c:/Projects/vezapp-candidates-test/src/components/layout/TestHeader.tsx) — logo only, minimal, for candidate views.
+
+#### [NEW] [layout.tsx (root)](file:///c:/Projects/vezapp-candidates-test/src/app/layout.tsx)
+- Set font, metadata, global providers.
+
+#### [NEW] [layout.tsx (admin)](file:///c:/Projects/vezapp-candidates-test/src/app/admin/layout.tsx)
+- Wrap admin pages with sidebar + header + auth guard.
+
+### Verification
+- Visual inspection: navigate to `/admin` and `/test/demo` — both render with correct font, colors, logo placeholder, and layout structure.
+- No unstyled or broken elements.
+
+---
+
+## Phase 3 — Admin Question Bank CRUD
+
+> **Goal:** Full create/read/update/delete for questions across all 4 categories.
+
+### Steps
+
+#### [NEW] API routes
+- [route.ts (questions)](file:///c:/Projects/vezapp-candidates-test/src/app/api/questions/route.ts)
+  - `GET` — list questions with filtering by `category`, `difficulty`, `questionType`. Paginated.
+  - `POST` — create a new question. Validate required fields per category.
+- [route.ts (questions/[id])](file:///c:/Projects/vezapp-candidates-test/src/app/api/questions/[id]/route.ts)
+  - `GET` — fetch single question.
+  - `PUT` — update question.
+  - `DELETE` — delete question (soft-delete or hard, with check that it's not used in any active test).
+
+#### [NEW] Admin pages
+- [page.tsx (questions list)](file:///c:/Projects/vezapp-candidates-test/src/app/admin/questions/page.tsx)
+  - Tabbed or filter-bar view: All | MySQL Theory | MySQL Practical | Excel | Power BI.
+  - Table with columns: Question (truncated), Category, Difficulty, Type, Actions (Edit/Delete).
+  - "Add Question" button top-right.
+- [page.tsx (new question)](file:///c:/Projects/vezapp-candidates-test/src/app/admin/questions/new/page.tsx)
+  - Dynamic form that adapts based on selected category:
+    - **MySQL Theory / Power BI:** question text, type (MCQ or short answer), options (if MCQ), correct answer, difficulty, explanation.
+    - **MySQL Practical:** question text, schema reference (text area showing table definitions), expected result set (JSON editor or table builder), order-sensitive toggle, difficulty, explanation.
+    - **Excel Formula:** question text, sample grid data (editable mini-table), acceptable formula patterns (list input), difficulty, explanation.
+- [page.tsx (edit question)](file:///c:/Projects/vezapp-candidates-test/src/app/admin/questions/[id]/page.tsx)
+  - Same form as "new", pre-populated with existing data.
+
+#### [NEW] Admin question-specific components
+- `QuestionForm.tsx` — the dynamic form component, handling all 4 category variants.
+- `SchemaReferenceEditor.tsx` — for MySQL Practical schema hints.
+- `ExpectedResultEditor.tsx` — for defining expected SQL output (add rows/columns).
+- `SampleGridEditor.tsx` — for Excel questions' sample data.
+- `FormulaPatternList.tsx` — for managing acceptable formula patterns.
+
+### Verification
+- Create at least one question per category via the UI.
+- Edit and delete a question; verify DB updates via Prisma Studio (`npx prisma studio`).
+- Filter by category and difficulty works correctly.
+
+---
+
+## Phase 4 — Test Builder & Candidate/Session Management
+
+> **Goal:** Admin can create test templates, add candidates, and generate access links.
+
+### Steps
+
+#### [NEW] API routes
+- [route.ts (tests)](file:///c:/Projects/vezapp-candidates-test/src/app/api/tests/route.ts)
+  - `GET` — list all test templates.
+  - `POST` — create test template: name, description, time limit, question counts per category. Auto-select questions randomly from the bank (respecting count + difficulty distribution) and create `TestQuestion` records.
+- [route.ts (candidates)](file:///c:/Projects/vezapp-candidates-test/src/app/api/candidates/route.ts)
+  - `GET` — list all candidates with session status.
+  - `POST` — create candidate + test session: candidate name, email, role, assigned test template. Generate unique `accessCode` via `nanoid`. Calculate `expiresAt` (e.g., 7 days from creation). Return the access link.
+  - `DELETE` — remove candidate (only if status is "not_started").
+
+#### [NEW] Admin pages
+- [page.tsx (tests list)](file:///c:/Projects/vezapp-candidates-test/src/app/admin/tests/page.tsx)
+  - Table: Test Name, Questions Count, Time Limit, Created Date, Actions.
+- [page.tsx (new test)](file:///c:/Projects/vezapp-candidates-test/src/app/admin/tests/new/page.tsx)
+  - Form: test name, description, time limit (minutes), sliders/inputs for question count per category (with validation that enough questions exist in the bank).
+  - Preview: shows selected question distribution before saving.
+- [page.tsx (candidates list)](file:///c:/Projects/vezapp-candidates-test/src/app/admin/candidates/page.tsx)
+  - Table: Name, Email, Role, Test Name, Status (badge), Access Link (copyable), Created Date, Actions.
+  - "Add Candidate" button opens a modal or dedicated page.
+  - Status filter: All | Not Started | In Progress | Completed.
+
+#### [NEW] Utility
+- [auth.ts](file:///c:/Projects/vezapp-candidates-test/src/lib/auth.ts) — `hashPassword()`, `verifyPassword()`, session cookie management using encrypted HTTP-only cookies.
+
+#### [NEW] Auth routes + login page
+- [route.ts (login)](file:///c:/Projects/vezapp-candidates-test/src/app/api/auth/login/route.ts) — validate credentials, set session cookie.
+- [route.ts (logout)](file:///c:/Projects/vezapp-candidates-test/src/app/api/auth/logout/route.ts) — clear session cookie.
+- [page.tsx (admin login)](file:///c:/Projects/vezapp-candidates-test/src/app/admin/login/page.tsx) — clean login form with Vezapp logo.
+- Admin layout auth guard middleware — redirect to login if no valid session.
+
+### Verification
+- Admin can log in with seeded credentials.
+- Create a test template selecting from existing questions.
+- Add a candidate, assign a test, copy the generated access link.
+- Verify the access link format: `/test/{accessCode}`.
+
+---
+
+## Phase 5 — Candidate Test-Taking Flow (MCQ & Theory)
+
+> **Goal:** Candidates can access their test via the unique link, see the start screen, and take MCQ/theory sections.
+
+### Steps
+
+#### [NEW] Candidate pages
+- [page.tsx (test landing)](file:///c:/Projects/vezapp-candidates-test/src/app/test/[accessCode]/page.tsx)
+  - Validate access code and check expiry. Show error if invalid/expired.
+  - Display: Vezapp logo (centered), test name, instructions (time limit, question count, rules), candidate name (pre-filled or input if not set), "Start Test" button.
+  - On start: update session status to "in_progress", record `startedAt`.
+
+- [page.tsx (test-taking)](file:///c:/Projects/vezapp-candidates-test/src/app/test/[accessCode]/take/page.tsx)
+  - Fetch all questions for this session, grouped by section.
+  - Render section-by-section with clear section headers.
+  - For this phase: MCQ questions render as radio buttons, short-answer as text input.
+  - One question per screen with Previous/Next navigation.
+  - Progress bar: "Question 6 of 20" + thin colored bar.
+  - Sticky bottom action bar with Previous / Next / Submit (on last question).
+
+- [page.tsx (submitted)](file:///c:/Projects/vezapp-candidates-test/src/app/test/[accessCode]/submitted/page.tsx)
+  - "Thank you, your test has been submitted" with Vezapp branding. No scores shown.
+
+#### [NEW] API routes for candidate flow
+- `GET /api/test/[accessCode]` — fetch session details + questions (without correct answers).
+- `POST /api/test/[accessCode]/start` — mark session as in_progress.
+- `POST /api/test/[accessCode]/answer` — save a single answer (auto-save on navigate).
+- `POST /api/test/[accessCode]/submit` — finalize submission, lock session, trigger auto-scoring.
+- `POST /api/test/[accessCode]/tab-switch` — log tab switch event.
+
+#### [NEW] Test-taking components
+- [Timer.tsx](file:///c:/Projects/vezapp-candidates-test/src/components/test/Timer.tsx) — countdown from test time limit, warnings at 5min and 1min (toast/banner), auto-submit on expiry.
+- [ProgressBar.tsx](file:///c:/Projects/vezapp-candidates-test/src/components/test/ProgressBar.tsx) — "Question X of Y" + visual bar.
+- [McqQuestion.tsx](file:///c:/Projects/vezapp-candidates-test/src/components/test/McqQuestion.tsx) — radio options, clean layout.
+- [ShortAnswerQuestion.tsx](file:///c:/Projects/vezapp-candidates-test/src/components/test/ShortAnswerQuestion.tsx) — text input.
+- Submission confirmation modal: "You have answered X of Y questions — submit anyway?"
+
+#### Anti-cheat (soft)
+- Disable right-click and copy on question text via CSS `user-select: none` and `oncontextmenu` handler.
+- `visibilitychange` event listener → POST to `/api/test/[accessCode]/tab-switch` to increment `tabSwitchCount`.
+
+### Verification
+- Open an access link → see landing page with correct test info.
+- Start test → navigate through MCQ/theory questions with progress tracking.
+- Timer counts down correctly, warnings appear at 5min and 1min.
+- Answers auto-save on navigation.
+- Submit → confirmation modal → thank-you screen.
+- Session status changes: not_started → in_progress → completed.
+- Tab switches are logged.
+
+---
+
+## Phase 6 — MySQL Practical Module (Sandbox)
+
+> **Goal:** Candidates can write SQL queries, execute them against a sandboxed database, and see results. Auto-scoring compares output to expected results.
+
+### Steps
+
+#### [NEW] [sandbox.ts](file:///c:/Projects/vezapp-candidates-test/src/lib/sandbox.ts)
+- `createSandbox(sessionId: string)` — create a temporary in-memory SQLite database, execute `schema.sql` + `seed.sql` to populate it. Store reference keyed by session ID.
+- `runQuery(sessionId: string, sql: string)` — validate query is `SELECT`-only (reject `INSERT`, `UPDATE`, `DELETE`, `DROP`, `ALTER`, `CREATE`, etc. via regex + SQLite PRAGMA). Execute against the session's sandbox. Return `{ columns: string[], rows: any[][], error?: string }`.
+- `destroySandbox(sessionId: string)` — close and clean up the session's database.
+- Use `better-sqlite3` for synchronous, fast, in-process execution.
+
+#### [NEW] API route
+- [route.ts (sandbox/run)](file:///c:/Projects/vezapp-candidates-test/src/app/api/sandbox/run/route.ts)
+  - `POST { sessionId, questionId, sql }` — run the query, return results. Increment `queryAttempts` on the response record.
+  - Rate-limit: max 20 query executions per session to prevent abuse.
+
+#### [NEW] Test-taking components
+- [SqlEditor.tsx](file:///c:/Projects/vezapp-candidates-test/src/components/test/SqlEditor.tsx)
+  - Syntax-highlighted SQL input (using a lightweight editor like CodeMirror or a simple `<textarea>` with monospace font and basic highlighting).
+  - "Run Query" button.
+  - Schema reference panel alongside (collapsible) showing table definitions.
+- [SqlResultTable.tsx](file:///c:/Projects/vezapp-candidates-test/src/components/test/SqlResultTable.tsx)
+  - Renders the query result set as a clean table.
+  - Shows error messages if the query fails.
+  - Shows "No results" state.
+
+#### [NEW] Scoring logic addition
+- [scoring.ts](file:///c:/Projects/vezapp-candidates-test/src/lib/scoring.ts) — `scoreSqlQuery(candidateOutput, expectedOutput, orderSensitive)`:
+  - Compare column names (normalized to lowercase).
+  - Compare row data (order-insensitive by default; sort both before comparing).
+  - Return `{ score: "pass" | "fail", details: string }`.
+
+### Verification
+- Navigate to a MySQL Practical question during a test.
+- Write a valid `SELECT` query → "Run Query" → see results in the table.
+- Try a `DROP TABLE` → get rejected with clear error.
+- Submit the test → auto-scoring correctly marks pass/fail by comparing to expected output.
+- Two different candidate sessions don't share sandbox state.
+
+---
+
+## Phase 7 — Excel Formula Module
+
+> **Goal:** Candidates see a sample data grid and type formulas. System validates using pattern matching + optional output evaluation.
+
+### Steps
+
+#### [NEW] [excel-evaluator.ts](file:///c:/Projects/vezapp-candidates-test/src/lib/excel-evaluator.ts)
+- `evaluateFormula(formula: string, gridData: any[][], acceptablePatterns: string[])`:
+  1. **Pattern matching:** Normalize the candidate's formula (strip spaces, uppercase function names) and check against the list of acceptable patterns (also normalized). If match → pass.
+  2. **Basic function evaluation (stretch):** For common functions (`SUM`, `AVERAGE`, `COUNT`, `COUNTIF`, `VLOOKUP`, `IF`, `MAX`, `MIN`), parse and evaluate against the grid data. Compare output to expected value. If match → pass.
+  3. **Fallback:** If no match and no evaluation possible → flag `needsManualReview = true`.
+
+#### [NEW] Test-taking components
+- [ExcelGrid.tsx](file:///c:/Projects/vezapp-candidates-test/src/components/test/ExcelGrid.tsx)
+  - Renders the sample data as a mini-spreadsheet: row numbers, column headers (A, B, C...), cell values. Read-only, styled to look like a spreadsheet.
+- [FormulaInput.tsx](file:///c:/Projects/vezapp-candidates-test/src/components/test/FormulaInput.tsx)
+  - Single-line input with `=` prefix hint. Monospace font.
+
+#### Scoring integration
+- Update `scoring.ts` to call `evaluateFormula` for `excel_formula` category questions during auto-scoring.
+
+### Verification
+- Navigate to an Excel Formula question during a test.
+- See the sample data grid rendered correctly.
+- Type a formula → saved as the answer.
+- After submission, auto-scoring correctly identifies matching patterns.
+- Non-matching formulas are flagged for manual review.
+
+---
+
+## Phase 8 — Results Dashboard & Manual Grading
+
+> **Goal:** Admin can see all results, drill into individual candidate reports, and manually grade subjective answers.
+
+### Steps
+
+#### [NEW] API routes
+- [route.ts (scoring)](file:///c:/Projects/vezapp-candidates-test/src/app/api/scoring/route.ts)
+  - `PUT` — update manual score and notes for a specific response.
+- [route.ts (grading)](file:///c:/Projects/vezapp-candidates-test/src/app/api/grading/route.ts)
+  - `GET` — fetch all responses where `needsManualReview = true` and `manualScore = null`, grouped by candidate.
+
+#### [NEW] Admin pages
+- [page.tsx (results)](file:///c:/Projects/vezapp-candidates-test/src/app/admin/results/page.tsx)
+  - Table: Candidate Name, Email, Test Name, Overall Score (%), Per-Section Scores, Time Taken, Status, Tab Switches (flag icon if > 0), Actions (View Report).
+  - Sortable by score, date, status.
+  - Filter by test template, status.
+
+- [page.tsx (candidate report)](file:///c:/Projects/vezapp-candidates-test/src/app/admin/candidates/[id]/page.tsx)
+  - **Header card:** Candidate name, email, role, test name, overall score, time taken, tab switch count.
+  - **Section-by-section breakdown:** For each section, show:
+    - Section score (e.g., "4/6 correct").
+    - Each question with:
+      - Question text.
+      - Candidate's answer.
+      - Correct/expected answer.
+      - Auto-grade result (Pass/Fail badge or "Needs Review" badge).
+      - For SQL questions: the candidate's actual query + result set vs expected.
+      - For Excel questions: the formula entered + whether it matched.
+      - Admin notes field (editable text area) + manual grade dropdown (Pass/Fail/Partial).
+      - Save button per question for manual grades.
+
+- [page.tsx (grading queue)](file:///c:/Projects/vezapp-candidates-test/src/app/admin/grading/page.tsx)
+  - List of responses needing manual review, grouped by candidate.
+  - Each item shows: candidate name, question text, candidate's answer, category.
+  - Inline grading: Pass/Fail/Partial dropdown + notes field + Save.
+  - Count badge in sidebar showing ungraded items.
+
+### Verification
+- Complete a test as a candidate → results appear in the dashboard.
+- Click into a candidate report → see all questions, answers, and auto-grades.
+- Manually grade a subjective answer → score updates.
+- Grading queue shows only ungraded items; grading removes them from the queue.
+- Per-section and overall scores recalculate after manual grading.
+
+---
+
+## Phase 9 — PDF Export
+
+> **Goal:** Admin can export a candidate's full report as a PDF.
+
+### Steps
+
+#### [NEW] [pdf.ts](file:///c:/Projects/vezapp-candidates-test/src/lib/pdf.ts)
+- Use a library like `@react-pdf/renderer` or `puppeteer` (headless browser PDF) or `jspdf` + `html2canvas`.
+- **Recommended approach:** Create a dedicated printable report page (`/admin/candidates/[id]/print`) styled with `@media print` CSS, then use browser print or Puppeteer to generate PDF.
+- PDF includes:
+  - Vezapp logo (top-left header).
+  - Candidate name, email, role, test date.
+  - Overall score + per-section scores.
+  - Full question-by-question breakdown with answers, grades, and admin notes.
+  - Footer with "Generated on [date] by Vezapp Assessment Platform".
+
+#### [NEW] API route
+- [route.ts (export/pdf)](file:///c:/Projects/vezapp-candidates-test/src/app/api/export/pdf/route.ts)
+  - `GET ?sessionId=xxx` — generate and return PDF as downloadable file.
+
+#### [NEW] Print-optimized page
+- `/admin/candidates/[id]/print/page.tsx` — server-rendered, no interactive elements, clean print styles.
+
+#### Admin UI addition
+- Add "Export PDF" / "Print Report" button to the candidate report page.
+
+### Verification
+- Click "Export PDF" on a candidate report → PDF downloads with correct content and branding.
+- Print the report page → clean layout without navigation or UI chrome.
+
+---
+
+## Phase 10 — UI Polish & Final QA
+
+> **Goal:** Ensure consistency, handle edge cases, and make the platform production-ready.
+
+### Steps
+
+#### Empty states
+- Question bank with no questions → "No questions yet. Add your first question."
+- No candidates → "No candidates assigned. Create a test and add candidates."
+- No results → "No completed tests yet."
+- Grading queue empty → "All caught up! No responses need grading."
+
+#### Loading states
+- Skeleton loaders for tables and cards while data loads.
+- Button loading spinners on form submissions.
+- "Running query..." indicator for SQL sandbox.
+
+#### Error handling
+- Toast notifications for success/error on all CRUD operations.
+- Graceful error pages for invalid access codes, expired tests, server errors.
+- Form validation messages (inline, below fields).
+
+#### Responsive checks
+- Admin sidebar collapses to hamburger menu on tablet.
+- Test-taking flow works well on tablets (iPad-sized).
+- Tables become scrollable on smaller screens.
+
+#### Accessibility basics
+- Proper focus management in modals and forms.
+- Keyboard navigation for MCQ options.
+- Sufficient color contrast ratios.
+- Proper ARIA labels on interactive elements.
+
+#### Admin dashboard home
+- [page.tsx (admin home)](file:///c:/Projects/vezapp-candidates-test/src/app/admin/page.tsx)
+  - Summary cards: Total Questions, Active Tests, Candidates (by status), Pending Reviews.
+  - Recent activity feed.
+
+#### Final README update
+- Complete setup instructions, screenshots, architecture notes.
+
+### Verification
+- Walk through every page on desktop and tablet.
+- Test all empty states, loading states, and error scenarios.
+- Verify keyboard navigation and screen reader basics.
+- Run `npm run build` → no errors, no warnings.
+- Fresh `git clone` → follow README → working platform in < 5 minutes.
+
+---
+
+## Open Questions
+
+> [!IMPORTANT]
+> **Vezapp Brand Color:** What is the exact hex code for the Vezapp accent color? I'll use a sensible default (e.g., a professional blue like `#2563EB`) and make it trivially configurable in [branding.ts](file:///c:/Projects/vezapp-candidates-test/src/config/branding.ts).
+
+> [!IMPORTANT]
+> **Vezapp Logo:** Do you have the logo file to drop into `/public/branding/`? I'll create a text-based placeholder for now. You can replace it at any time.
+
+> [!NOTE]
+> **Excel Formula Evaluation Depth:** Full-featured Excel formula evaluation is complex. My plan is to implement pattern matching as the primary validator (covers 80%+ of cases) with basic function evaluation for `SUM`, `AVERAGE`, `COUNT`, `IF`, `VLOOKUP`, `MAX`, `MIN`. Anything beyond those falls back to manual review. Does this coverage level work for your needs?
+
+> [!NOTE]
+> **SQL Editor Component:** I'll use CodeMirror 6 for the SQL editor (lightweight, excellent SQL support, free). If you have a preference for a different editor component, let me know.
+
+---
+
+## Summary
+
+| Phase | Deliverable | Est. Complexity |
+|-------|------------|----------------|
+| 1 | Project scaffold + DB schema + seed data | Medium |
+| 2 | Branding config + theme + UI primitives + layouts | Medium |
+| 3 | Admin Question Bank CRUD (all 4 categories) | High |
+| 4 | Test Builder + Candidate Management + Auth | High |
+| 5 | Candidate Test-Taking Flow (MCQ/Theory) | High |
+| 6 | MySQL Practical Sandbox + Auto-scoring | High |
+| 7 | Excel Formula Module + Validation | Medium |
+| 8 | Results Dashboard + Manual Grading Queue | High |
+| 9 | PDF Export | Medium |
+| 10 | UI Polish, Empty/Loading/Error States, Responsive | Medium |

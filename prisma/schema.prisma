@@ -1,0 +1,107 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Admin {
+  id           String   @id @default(cuid())
+  username     String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+}
+
+model Question {
+  id                 String   @id @default(cuid())
+  category           String   // "mysql_theory" | "mysql_practical" | "excel_formula" | "powerbi_looker"
+  questionType       String   // "mcq" | "short_answer" | "sql_query" | "formula"
+  difficulty         String   // "easy" | "medium" | "hard"
+  questionText       String
+  options            String?  // JSON array string for MCQ options
+  correctAnswer      String?  // For MCQ/short answer
+  expectedResultSet  String?  // JSON string for SQL practical (expected query output)
+  expectedStatementType String? @default("select") // "select" | "insert" | "update" | "delete" | "create" | "alter"
+  verificationQuery  String?  // For insert/update/delete: SELECT query to run against clone to verify changes
+  expectedSchema     String?  // For create/alter: JSON string of expected table schema definition
+  schemaReference    String?  // Schema description shown to candidate for SQL questions
+  sampleGridData     String?  // JSON string for Excel formula questions (mini spreadsheet data)
+  acceptableFormulas String?  // JSON array string of acceptable formula patterns
+  explanation        String?  // Shown in report
+  orderSensitive     Boolean  @default(false) // For SQL: whether row order matters
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  testQuestions TestQuestion[]
+  responses     CandidateResponse[]
+}
+
+model TestTemplate {
+  id                  String   @id @default(cuid())
+  name                String
+  description         String?
+  timeLimitMinutes    Int      @default(60)
+  mysqlTheoryCount    Int      @default(6)
+  mysqlPracticalCount Int      @default(6)
+  excelFormulaCount   Int      @default(6)
+  powerbiCount        Int      @default(6)
+  isActive            Boolean  @default(true)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  testQuestions TestQuestion[]
+  sessions      TestSession[]
+}
+
+model TestQuestion {
+  id             String       @id @default(cuid())
+  testTemplateId String
+  questionId     String
+  sectionOrder   Int          // Order within the test
+  testTemplate   TestTemplate @relation(fields: [testTemplateId], references: [id], onDelete: Cascade)
+  question       Question     @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([testTemplateId, questionId])
+}
+
+model TestSession {
+  id             String    @id @default(cuid())
+  accessCode     String    @unique
+  testTemplateId String
+  candidateName  String
+  candidateEmail String?
+  roleAppliedFor String?
+  status         String    @default("not_started") // "not_started" | "in_progress" | "completed"
+  startedAt      DateTime?
+  submittedAt    DateTime?
+  expiresAt      DateTime
+  tabSwitchCount Int       @default(0)
+  isLocked       Boolean   @default(false)
+  createdAt      DateTime  @default(now())
+
+  testTemplate TestTemplate        @relation(fields: [testTemplateId], references: [id])
+  responses    CandidateResponse[]
+}
+
+model CandidateResponse {
+  id                String    @id @default(cuid())
+  sessionId         String
+  questionId        String
+  answer            String?   // Candidate's answer
+  queryOutput       String?   // JSON string: actual result of running candidate's SQL query
+  queryAttempts     Int       @default(0)
+  isAutoGraded      Boolean   @default(false)
+  autoScore         String?   // "pass" | "fail" | null
+  manualScore       String?   // "pass" | "fail" | "partial" | null
+  manualNotes       String?   // Admin's free-text notes
+  needsManualReview Boolean   @default(false)
+  gradedAt          DateTime?
+  createdAt         DateTime  @default(now())
+
+  session  TestSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  question Question    @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, questionId])
+}
