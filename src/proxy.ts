@@ -16,8 +16,16 @@ export function proxy(request: NextRequest) {
   const token = sessionCookie?.value;
   const isValidSession = token ? verifySessionToken(token) !== null : false;
 
+  // --- If visiting /admin/login while already authenticated, redirect to /admin ---
+  if (pathname === '/admin/login') {
+    if (isValidSession) {
+      return NextResponse.redirect(new URL('/admin', request.url));
+    }
+    return NextResponse.next();
+  }
+
   // --- Admin pages: redirect to login if not authenticated ---
-  if (pathname.startsWith('/admin') && !pathname.startsWith('/admin/login')) {
+  if (pathname.startsWith('/admin')) {
     if (!isValidSession) {
       const loginUrl = new URL('/admin/login', request.url);
       return NextResponse.redirect(loginUrl);
