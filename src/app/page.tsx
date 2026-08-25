@@ -39,7 +39,7 @@ export default function RootHomePage() {
           </div>
         </div>
 
-        <Link href="/admin">
+        <Link href="/admin/login">
           <Button variant="outline" size="sm" icon={<ShieldCheck className="w-3.5 h-3.5 text-gray-500" />}>
             Interviewer / Admin Login
           </Button>

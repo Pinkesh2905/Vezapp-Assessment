@@ -1,7 +1,22 @@
 import { PrismaClient } from '@prisma/client';
+import { PrismaLibSql } from '@prisma/adapter-libsql';
 import bcrypt from 'bcryptjs';
 
-const prisma = new PrismaClient();
+function createSeedClient(): PrismaClient {
+  const tursoUrl = process.env.TURSO_DATABASE_URL;
+  const authToken = process.env.TURSO_AUTH_TOKEN;
+
+  if (tursoUrl && (tursoUrl.startsWith('libsql://') || tursoUrl.startsWith('https://'))) {
+    console.log(`Seeding against Turso: ${tursoUrl}`);
+    const adapter = new PrismaLibSql({ url: tursoUrl, authToken });
+    return new PrismaClient({ adapter });
+  }
+
+  console.log('Seeding against local SQLite.');
+  return new PrismaClient();
+}
+
+const prisma = createSeedClient();
 
 async function main() {
   console.log('Seeding database...');
