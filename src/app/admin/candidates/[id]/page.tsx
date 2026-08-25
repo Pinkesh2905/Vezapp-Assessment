@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
-import { Textarea } from '@/components/ui/Textarea';
 import { Select } from '@/components/ui/Select';
 import { 
   ArrowLeft, 
@@ -16,7 +15,6 @@ import {
   XCircle, 
   HelpCircle, 
   Save, 
-  Code, 
   FunctionSquare 
 } from 'lucide-react';
 
@@ -87,7 +85,8 @@ export default function CandidateReportPage({
 
   if (loading) {
     return (
-      <div className="p-12 text-center text-sm text-gray-500 bg-white rounded-lg border border-gray-200">
+      <div className="p-16 text-center text-sm text-gray-400 bg-white rounded-3xl border border-gray-100/90 shadow-[0_4px_24px_rgba(0,0,0,0.02)]">
+        <div className="animate-spin w-6 h-6 border-2 border-[#12C9C0] border-t-transparent rounded-full mx-auto mb-3" />
         Loading candidate report...
       </div>
     );
@@ -95,7 +94,7 @@ export default function CandidateReportPage({
 
   if (!session) {
     return (
-      <div className="p-8 text-center text-sm text-gray-500 bg-white rounded-lg border border-gray-200">
+      <div className="p-12 text-center text-sm text-gray-400 bg-white rounded-3xl border border-gray-100/90 shadow-[0_4px_24px_rgba(0,0,0,0.02)]">
         Candidate report not found.
       </div>
     );
@@ -138,7 +137,7 @@ export default function CandidateReportPage({
   };
 
   return (
-    <div className="space-y-6 max-w-5xl">
+    <div className="space-y-8 max-w-5xl mx-auto">
       {/* Navigation Top Bar */}
       <div className="flex items-center justify-between">
         <Link href="/admin/results">
@@ -154,30 +153,32 @@ export default function CandidateReportPage({
       </div>
 
       {/* Candidate Overview Header Card */}
-      <Card className="!p-6 bg-white shadow-xs">
+      <div className="bg-white rounded-3xl border border-gray-100/90 shadow-[0_2px_18px_rgba(0,0,0,0.03)] p-6 sm:p-8">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 border-b border-gray-100 pb-6">
           <div>
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#0F9688]">Candidate Evaluation Report</span>
-            <h1 className="text-xl font-bold text-gray-900 mt-1">{session.candidateName}</h1>
-            <p className="text-xs text-gray-500 mt-0.5">
-              {session.candidateEmail || 'No email provided'} • Role: <strong>{session.roleAppliedFor || 'Data Analyst'}</strong>
+            <span className="text-xs font-bold uppercase tracking-wider text-[#089C9A] bg-[#E7FAF7] px-3 py-1 rounded-full">
+              Candidate Evaluation Report
+            </span>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-950 mt-3">{session.candidateName}</h1>
+            <p className="text-xs sm:text-sm text-gray-400 font-medium mt-1">
+              {session.candidateEmail || 'No email provided'} • Role: <strong className="text-gray-800">{session.roleAppliedFor || 'Data Analyst'}</strong>
             </p>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-6">
             <div className="text-right">
-              <span className="text-[11px] text-gray-500 font-medium">Overall Score</span>
-              <p className="text-2xl font-bold text-gray-900 font-mono">
+              <span className="text-xs text-gray-400 font-semibold uppercase tracking-wider">Overall Score</span>
+              <p className="text-3xl font-extrabold text-gray-950 font-mono mt-0.5">
                 {overallPercentage}%{' '}
-                <span className="text-xs text-gray-500 font-normal">({passedCount}/{totalQuestions})</span>
+                <span className="text-xs text-gray-400 font-sans font-medium">({passedCount}/{totalQuestions})</span>
               </p>
             </div>
 
-            <div className="h-10 w-px bg-gray-200 hidden sm:block" />
+            <div className="h-12 w-px bg-gray-100 hidden sm:block" />
 
             <div className="text-right">
-              <span className="text-[11px] text-gray-500 font-medium">Time Taken</span>
-              <p className="text-sm font-bold text-gray-800 flex items-center justify-end gap-1 font-mono mt-1">
+              <span className="text-xs text-gray-400 font-semibold uppercase tracking-wider">Time Taken</span>
+              <p className="text-sm font-bold text-gray-800 flex items-center justify-end gap-1.5 font-mono mt-1">
                 <Clock className="w-4 h-4 text-gray-400" />
                 {timeTakenMinutes > 0 ? `${timeTakenMinutes} mins` : '--'}
               </p>
@@ -186,38 +187,40 @@ export default function CandidateReportPage({
         </div>
 
         {/* Assessment Details & Anti-cheat audit */}
-        <div className="pt-4 grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+        <div className="pt-6 grid grid-cols-1 sm:grid-cols-3 gap-6 text-xs sm:text-sm">
           <div>
-            <span className="text-gray-500">Test Template:</span>
-            <p className="font-semibold text-gray-900 mt-0.5">{session.testTemplate?.name}</p>
+            <span className="text-gray-400 font-medium">Test Template:</span>
+            <p className="font-bold text-gray-900 mt-1">{session.testTemplate?.name}</p>
           </div>
 
           <div>
-            <span className="text-gray-500">Completion Status:</span>
-            <p className="font-semibold text-gray-900 mt-0.5 capitalize flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+            <span className="text-gray-400 font-medium">Completion Status:</span>
+            <p className="font-bold text-gray-900 mt-1 capitalize flex items-center gap-2">
+              <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]" />
               {session.status.replace('_', ' ')}
             </p>
           </div>
 
           <div>
-            <span className="text-gray-500">Anti-Cheat Audit Flags:</span>
-            <p className="font-semibold text-gray-900 mt-0.5">
+            <span className="text-gray-400 font-medium">Anti-Cheat Audit Flags:</span>
+            <p className="font-bold text-gray-900 mt-1">
               {session.tabSwitchCount > 0 ? (
-                <span className="text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200 font-bold">
+                <span className="text-amber-800 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200 font-bold inline-flex items-center gap-1">
                   ⚠️ {session.tabSwitchCount} tab switch(es) detected
                 </span>
               ) : (
-                <span className="text-emerald-700">Clean session (0 tab switches)</span>
+                <span className="text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-100 inline-flex items-center gap-1 font-bold">
+                  ✓ Clean session (0 tab switches)
+                </span>
               )}
             </p>
           </div>
         </div>
-      </Card>
+      </div>
 
       {/* Section by section question responses */}
       <div className="space-y-6">
-        <h2 className="text-base font-bold text-gray-900">Question by Question Response Breakdown</h2>
+        <h2 className="text-lg font-bold text-gray-950">Question by Question Response Breakdown</h2>
 
         {session.testTemplate?.testQuestions.map((tq: any, idx: number) => {
           const q = tq.question;
@@ -240,13 +243,13 @@ export default function CandidateReportPage({
           }
 
           return (
-            <Card key={q.id} className="!p-5 space-y-4 bg-white border border-gray-200">
+            <div key={q.id} className="bg-white rounded-3xl border border-gray-100/90 shadow-[0_2px_18px_rgba(0,0,0,0.03)] p-6 sm:p-7 space-y-5">
               {/* Question Header */}
-              <div className="flex items-start justify-between gap-4 border-b border-gray-100 pb-3">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-gray-500 font-mono">Q{idx + 1}.</span>
+              <div className="flex items-start justify-between gap-4 border-b border-gray-100 pb-4">
+                <div className="flex items-center gap-2.5">
+                  <span className="text-xs font-bold text-gray-400 font-mono">Q{idx + 1}.</span>
                   {getQuestionSectionBadge(q.category)}
-                  <span className="text-[11px] text-gray-500 capitalize">• {q.difficulty}</span>
+                  <span className="text-xs text-gray-400 capitalize font-medium">• {q.difficulty}</span>
                 </div>
 
                 <div>
@@ -259,39 +262,39 @@ export default function CandidateReportPage({
 
               {/* Question Text */}
               <div>
-                <p className="text-sm font-semibold text-gray-900 leading-relaxed">{q.questionText}</p>
+                <p className="text-sm sm:text-base font-bold text-gray-950 leading-relaxed">{q.questionText}</p>
               </div>
 
               {/* Candidate Answer Display */}
-              <div className="bg-gray-50 p-4 rounded-md border border-gray-200 space-y-2">
-                <span className="text-[11px] font-bold text-gray-600 uppercase tracking-wide">Candidate Submitted Answer:</span>
+              <div className="bg-[#F8FBFC] p-5 rounded-2xl border border-gray-100 space-y-2">
+                <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">Candidate Submitted Answer:</span>
                 {resp?.answer ? (
                   q.category === 'mysql_practical' ? (
-                    <pre className="p-3 bg-gray-950 text-teal-300 rounded font-mono text-xs overflow-x-auto whitespace-pre-wrap">
+                    <pre className="p-4 bg-gray-950 text-teal-300 rounded-xl font-mono text-xs overflow-x-auto whitespace-pre-wrap">
                       {resp.answer}
                     </pre>
                   ) : q.category === 'excel_formula' ? (
-                    <div className="p-2.5 bg-white border border-gray-300 rounded font-mono text-xs font-bold text-gray-900 flex items-center gap-2">
-                      <FunctionSquare className="w-4 h-4 text-[#0F9688]" />
+                    <div className="p-3 bg-white border border-gray-200 rounded-xl font-mono text-xs font-bold text-gray-900 flex items-center gap-2 shadow-2xs">
+                      <FunctionSquare className="w-4 h-4 text-[#089C9A]" />
                       <span>{resp.answer}</span>
                     </div>
                   ) : (
-                    <p className="text-xs text-gray-900 font-medium whitespace-pre-wrap">{resp.answer}</p>
+                    <p className="text-xs sm:text-sm text-gray-900 font-medium whitespace-pre-wrap">{resp.answer}</p>
                   )
                 ) : (
-                  <p className="text-xs text-gray-400 italic">No answer submitted by candidate.</p>
+                  <p className="text-xs sm:text-sm text-gray-400 italic">No answer submitted by candidate.</p>
                 )}
 
                 {/* SQL Query execution output details */}
                 {parsedOutput && q.category === 'mysql_practical' && (
-                  <div className="mt-2 pt-2 border-t border-gray-200">
-                    <span className="text-[10px] font-mono text-gray-500">Query Execution Output:</span>
+                  <div className="mt-3 pt-3 border-t border-gray-200/60">
+                    <span className="text-[10px] font-mono text-gray-400 uppercase">Query Execution Output:</span>
                     {parsedOutput.success ? (
-                      <p className="text-[11px] text-emerald-700 font-mono mt-0.5">
+                      <p className="text-xs text-emerald-700 font-mono font-medium mt-0.5">
                         ✓ {parsedOutput.message || `${parsedOutput.rows?.length || 0} row(s) returned`}
                       </p>
                     ) : (
-                      <p className="text-[11px] text-rose-700 font-mono mt-0.5">
+                      <p className="text-xs text-rose-700 font-mono font-medium mt-0.5">
                         ✗ Execution Error: {parsedOutput.error}
                       </p>
                     )}
@@ -300,27 +303,27 @@ export default function CandidateReportPage({
               </div>
 
               {/* Expected Answer / Reference Criteria */}
-              <div className="p-3 bg-blue-50/50 rounded-md border border-blue-100 text-xs space-y-1">
-                <span className="font-bold text-blue-900">Expected Answer / Solution Reference:</span>
-                {q.correctAnswer && <p className="text-blue-800 font-medium">{q.correctAnswer}</p>}
+              <div className="p-4 bg-blue-50/40 rounded-2xl border border-blue-100/70 text-xs sm:text-sm space-y-1.5">
+                <span className="font-bold text-blue-950">Expected Answer / Solution Reference:</span>
+                {q.correctAnswer && <p className="text-blue-900 font-medium leading-relaxed">{q.correctAnswer}</p>}
                 {q.acceptableFormulas && (
-                  <div className="text-blue-800 font-mono text-[11px]">
+                  <div className="text-blue-900 font-mono text-xs">
                     Acceptable Formulas: {q.acceptableFormulas}
                   </div>
                 )}
                 {q.expectedResultSet && (
-                  <div className="text-blue-800 font-mono text-[11px]">
+                  <div className="text-blue-900 font-mono text-xs">
                     Expected Result Set: {q.expectedResultSet}
                   </div>
                 )}
-                {q.explanation && <p className="text-gray-500 text-[11px] mt-1 italic">Note: {q.explanation}</p>}
+                {q.explanation && <p className="text-gray-400 text-xs mt-1 italic">Note: {q.explanation}</p>}
               </div>
 
               {/* Manual Grading Form (For Subjective Answers or Admin Overrides) */}
               {resp && (
-                <div className="p-4 bg-gray-50 rounded-md border border-gray-200 space-y-3">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="w-full sm:w-48">
+                <div className="p-5 bg-[#F8FBFC] rounded-2xl border border-gray-100 space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="w-full sm:w-56">
                       <Select
                         label="Manual Grade Evaluation"
                         value={currentGrade?.manualScore || ''}
@@ -340,7 +343,7 @@ export default function CandidateReportPage({
                     </div>
 
                     <div className="flex-1">
-                      <label className="block text-xs font-semibold text-gray-700 mb-1">
+                      <label className="block text-xs font-bold text-gray-800 mb-1.5 tracking-tight">
                         Interviewer Notes / Subjective Feedback:
                       </label>
                       <input
@@ -353,16 +356,16 @@ export default function CandidateReportPage({
                           })
                         }
                         placeholder="e.g. Candidate demonstrated good query intuition but missed indexing..."
-                        className="w-full px-3 py-1.5 text-xs bg-white border border-gray-300 rounded-md focus:ring-1 focus:ring-[#18E6D2]"
+                        className="w-full min-h-[46px] px-4 py-2.5 text-xs sm:text-sm bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-[#12C9C0] focus:ring-4 focus:ring-[#12C9C0]/15"
                       />
                     </div>
 
-                    <div className="pt-4 sm:pt-0">
+                    <div className="pt-4 sm:pt-6">
                       <Button
-                        size="sm"
+                        size="md"
                         onClick={() => handleSaveGrade(resp.id)}
                         isLoading={savingId === resp.id}
-                        icon={<Save className="w-3.5 h-3.5" />}
+                        icon={<Save className="w-4 h-4" />}
                       >
                         {saveSuccessId === resp.id ? 'Saved!' : 'Save Grade'}
                       </Button>
@@ -370,7 +373,7 @@ export default function CandidateReportPage({
                   </div>
                 </div>
               )}
-            </Card>
+            </div>
           );
         })}
       </div>

@@ -2,8 +2,7 @@
 
 import React from 'react';
 import { useRouter } from 'next/navigation';
-import { LogOut, User } from 'lucide-react';
-import { Button } from '@/components/ui/Button';
+import { LogOut, User, ChevronDown } from 'lucide-react';
 
 export const AdminHeader: React.FC = () => {
   const router = useRouter();
@@ -18,23 +17,35 @@ export const AdminHeader: React.FC = () => {
   };
 
   return (
-    <header className="no-print h-16 bg-white border-b border-gray-200 px-6 flex items-center justify-between shrink-0">
-      <div className="flex items-center gap-2">
-        <h1 className="text-sm font-semibold text-gray-800">HR & Interviewer Portal</h1>
+    <header className="no-print h-[72px] bg-white border-b border-gray-100 px-6 sm:px-8 flex items-center justify-between shrink-0">
+      {/* Portal Title */}
+      <div className="flex items-center gap-3">
+        <h1 className="text-sm sm:text-base font-bold text-gray-900 tracking-tight">
+          HR &amp; Interviewer Portal
+        </h1>
       </div>
-      <div className="flex items-center gap-4">
-        <div className="flex items-center gap-2 text-xs text-gray-600 bg-gray-50 px-3 py-1.5 rounded-full border border-gray-200">
-          <User className="w-3.5 h-3.5 text-gray-500" />
-          <span className="font-semibold text-gray-800">Admin User</span>
-        </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={handleLogout}
-          icon={<LogOut className="w-3.5 h-3.5 text-gray-500" />}
+
+      {/* Action Buttons */}
+      <div className="flex items-center gap-3">
+        {/* Admin User Profile Dropdown Button */}
+        <button
+          type="button"
+          className="inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-xs sm:text-sm font-semibold text-gray-700 shadow-2xs transition-all cursor-pointer"
         >
-          Logout
-        </Button>
+          <User className="w-4 h-4 text-gray-500" />
+          <span>Admin User</span>
+          <ChevronDown className="w-3.5 h-3.5 text-gray-400" />
+        </button>
+
+        {/* Logout Button */}
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-xs sm:text-sm font-semibold text-gray-700 shadow-2xs transition-all active:scale-[0.98] cursor-pointer hover:border-gray-300"
+        >
+          <LogOut className="w-4 h-4 text-gray-500" />
+          <span>Logout</span>
+        </button>
       </div>
     </header>
   );

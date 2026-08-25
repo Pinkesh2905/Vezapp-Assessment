@@ -1,14 +1,13 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { Table } from '@/components/ui/Table';
 import { Badge } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
-import { Plus, Copy, Check, ExternalLink, Trash2 } from 'lucide-react';
+import { Plus, Copy, Check, ExternalLink, Trash2, User, Mail, Briefcase, FileCheck } from 'lucide-react';
 
 export default function CandidatesPage() {
   const [sessions, setSessions] = useState<any[]>([]);
@@ -109,20 +108,23 @@ export default function CandidatesPage() {
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'completed':
-        return <Badge variant="teal">Completed</Badge>;
+        return <Badge variant="teal" size="sm">Completed</Badge>;
       case 'in_progress':
-        return <Badge variant="amber">In Progress</Badge>;
+        return <Badge variant="amber" size="sm">In Progress</Badge>;
       default:
-        return <Badge variant="gray">Not Started</Badge>;
+        return <Badge variant="gray" size="sm">Not Started</Badge>;
     }
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8 max-w-7xl mx-auto">
+      {/* Header section */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-gray-900">Candidates & Test Sessions</h1>
-          <p className="text-xs text-gray-500 mt-1">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-950 tracking-tight">
+            Candidates &amp; Test Sessions
+          </h1>
+          <p className="text-xs sm:text-sm text-gray-500 font-normal mt-1">
             Assign tests to candidates, track completion status, and generate unique access links.
           </p>
         </div>
@@ -131,8 +133,10 @@ export default function CandidatesPage() {
         </Button>
       </div>
 
+      {/* Main Table */}
       {loading ? (
-        <div className="p-12 text-center text-sm text-gray-500 bg-white rounded-lg border border-gray-200">
+        <div className="p-16 text-center text-sm text-gray-400 bg-white rounded-3xl border border-gray-100/90 shadow-[0_4px_24px_rgba(0,0,0,0.02)]">
+          <div className="animate-spin w-6 h-6 border-2 border-[#12C9C0] border-t-transparent rounded-full mx-auto mb-3" />
           Loading candidate sessions...
         </div>
       ) : (
@@ -143,27 +147,29 @@ export default function CandidatesPage() {
           {sessions.map((s) => {
             const accessUrl = typeof window !== 'undefined' ? `${window.location.origin}/test/${s.accessCode}` : `/test/${s.accessCode}`;
             return (
-              <tr key={s.id} className="hover:bg-gray-50/60 transition-colors">
-                <td className="px-4 py-3">
-                  <p className="text-xs font-bold text-gray-900">{s.candidateName}</p>
-                  {s.candidateEmail && <p className="text-[11px] text-gray-500">{s.candidateEmail}</p>}
+              <tr key={s.id} className="hover:bg-[#F8FBFC] transition-colors">
+                <td className="px-5 py-4">
+                  <p className="text-xs sm:text-sm font-bold text-gray-900">{s.candidateName}</p>
+                  {s.candidateEmail && <p className="text-xs text-gray-400 font-medium">{s.candidateEmail}</p>}
                 </td>
-                <td className="px-4 py-3 whitespace-nowrap text-xs text-gray-700">{s.roleAppliedFor || 'Data Analyst'}</td>
-                <td className="px-4 py-3 whitespace-nowrap text-xs text-gray-800 font-medium">
+                <td className="px-5 py-4 whitespace-nowrap text-xs text-gray-700 font-medium">
+                  {s.roleAppliedFor || 'Data Analyst'}
+                </td>
+                <td className="px-5 py-4 whitespace-nowrap text-xs text-gray-800 font-bold">
                   {s.testTemplate?.name || 'Standard Assessment'}
                 </td>
-                <td className="px-4 py-3 whitespace-nowrap">{getStatusBadge(s.status)}</td>
-                <td className="px-4 py-3 whitespace-nowrap text-xs">
+                <td className="px-5 py-4 whitespace-nowrap">{getStatusBadge(s.status)}</td>
+                <td className="px-5 py-4 whitespace-nowrap text-xs">
                   {s.tabSwitchCount > 0 ? (
-                    <span className="text-amber-700 font-semibold bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                    <span className="text-amber-800 font-bold bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200 text-[11px] inline-flex items-center gap-1">
                       ⚠️ {s.tabSwitchCount} switches
                     </span>
                   ) : (
-                    <span className="text-gray-400">0</span>
+                    <span className="text-gray-400 font-medium">0</span>
                   )}
                 </td>
-                <td className="px-4 py-3 whitespace-nowrap">
-                  <div className="flex items-center gap-1.5">
+                <td className="px-5 py-4 whitespace-nowrap">
+                  <div className="flex items-center gap-2">
                     <Button
                       variant="outline"
                       size="sm"
@@ -176,17 +182,17 @@ export default function CandidatesPage() {
                       href={accessUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-gray-400 hover:text-gray-700 p-1"
+                      className="w-8 h-8 rounded-xl bg-gray-50 hover:bg-gray-100 text-gray-400 hover:text-gray-700 flex items-center justify-center transition-colors shadow-2xs"
                       title="Open test link preview"
                     >
-                      <ExternalLink className="w-4 h-4" />
+                      <ExternalLink className="w-3.5 h-3.5" />
                     </a>
                   </div>
                 </td>
-                <td className="px-4 py-3 whitespace-nowrap">
+                <td className="px-5 py-4 whitespace-nowrap">
                   <button
                     onClick={() => handleDelete(s.id)}
-                    className="text-gray-400 hover:text-rose-600 p-1 rounded-md hover:bg-gray-100 transition-colors"
+                    className="w-8 h-8 rounded-xl hover:bg-rose-50 text-gray-400 hover:text-rose-600 flex items-center justify-center transition-colors cursor-pointer"
                     title="Delete session"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -206,8 +212,9 @@ export default function CandidatesPage() {
       >
         <form onSubmit={handleCreateCandidate} className="space-y-4">
           {modalError && (
-            <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-md">
-              {modalError}
+            <div className="p-3.5 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-2xl font-semibold flex items-center gap-2">
+              <span>⚠️</span>
+              <span>{modalError}</span>
             </div>
           )}
 
@@ -242,7 +249,7 @@ export default function CandidatesPage() {
             options={templates.map((t) => ({ label: `${t.name} (${t.timeLimitMinutes} mins)`, value: t.id }))}
           />
 
-          <div className="pt-2 flex justify-end gap-2">
+          <div className="pt-4 flex justify-end gap-3">
             <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>
               Cancel
             </Button>

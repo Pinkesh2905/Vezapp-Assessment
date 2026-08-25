@@ -1,0 +1,854 @@
+/* =========================================================
+   ADMIN LOGIN PAGE CUSTOM DESIGN SYSTEM
+========================================================= */
+
+.loginPage {
+  --navy: #091f41;
+  --navy-soft: #536985;
+
+  --teal: #12c9c0;
+  --teal-dark: #05aaa8;
+  --teal-light: #e5fafa;
+
+  --border: #dce7ec;
+
+  --white: #ffffff;
+
+  --page-bg: #f9fcfd;
+
+  position: relative;
+  width: 100%;
+  min-height: 100vh;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  color: #081d3d;
+  background:
+    radial-gradient(
+      circle at 4% 12%,
+      rgba(17, 200, 194, 0.07),
+      transparent 23%
+    ),
+    radial-gradient(
+      circle at 98% 5%,
+      rgba(17, 200, 194, 0.10),
+      transparent 20%
+    ),
+    linear-gradient(
+      145deg,
+      #f9fcfd 0%,
+      #ffffff 43%,
+      #f4fbfc 100%
+    );
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* =========================================================
+   BACKGROUND DECORATION
+========================================================= */
+
+.background {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+
+/* Huge top-left soft circle */
+.bgCircleTopLeft {
+  position: absolute;
+  width: 620px;
+  height: 620px;
+  top: -430px;
+  left: -170px;
+  border-radius: 50%;
+  background:
+    linear-gradient(
+      145deg,
+      rgba(16, 203, 195, 0.12),
+      rgba(16, 203, 195, 0)
+    );
+  filter: blur(0.5px);
+}
+
+/* Huge top-right soft circle */
+.bgCircleTopRight {
+  position: absolute;
+  width: 520px;
+  height: 520px;
+  top: -280px;
+  right: -245px;
+  border-radius: 50%;
+  border: 1px solid rgba(15, 194, 187, 0.07);
+  background:
+    linear-gradient(
+      145deg,
+      rgba(31, 208, 201, 0.12),
+      rgba(31, 208, 201, 0.02)
+    );
+}
+
+/* Bottom-left large teal shape */
+.bgBottomLeft {
+  position: absolute;
+  width: 440px;
+  height: 440px;
+  left: -245px;
+  bottom: -315px;
+  border-radius: 50%;
+  background:
+    radial-gradient(
+      circle at 70% 30%,
+      rgba(16, 203, 195, 0.36),
+      rgba(16, 203, 195, 0.05) 62%,
+      transparent 63%
+    );
+  opacity: 0.85;
+}
+
+.bgBottomLeft::after {
+  content: "";
+  position: absolute;
+  width: 520px;
+  height: 520px;
+  left: -32px;
+  top: -34px;
+  border-radius: 50%;
+  border: 1px solid rgba(16, 203, 195, 0.10);
+}
+
+/* Very subtle top-left diagonal wash */
+.bgDiagonal {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 620px;
+  height: 280px;
+  background:
+    linear-gradient(
+      135deg,
+      rgba(17, 201, 193, 0.045),
+      transparent 62%
+    );
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    56% 100%,
+    0 100%
+  );
+}
+
+/* =========================================================
+   VEZAPP WATERMARK
+========================================================= */
+
+.watermark {
+  position: absolute;
+  left: -60px;
+  top: 220px;
+  width: 355px;
+  height: 355px;
+  opacity: 0.075;
+}
+
+.watermark svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* =========================================================
+   DOT PATTERN
+========================================================= */
+
+.dotPattern {
+  position: absolute;
+  width: 120px;
+  height: 120px;
+  top: 98px;
+  right: 72px;
+  background-image:
+    radial-gradient(
+      circle,
+      rgba(13, 195, 190, 0.62) 2px,
+      transparent 2.5px
+    );
+  background-size: 23px 23px;
+  opacity: 0.72;
+}
+
+.dotPatternBottom {
+  top: auto;
+  right: auto;
+  left: 40px;
+  bottom: 70px;
+  opacity: 0.56;
+}
+
+/* =========================================================
+   TOP LOGO
+========================================================= */
+
+.topBar {
+  position: relative;
+  z-index: 5;
+  padding: 48px clamp(28px, 5vw, 72px) 0;
+}
+
+.logo {
+  display: inline-flex;
+  align-items: center;
+  user-select: none;
+  text-decoration: none;
+  color: inherit;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.logo:hover {
+  opacity: 0.92;
+  transform: scale(1.02);
+}
+
+.logoImage {
+  height: 48px;
+  width: auto;
+  object-fit: contain;
+  display: block;
+}
+
+/* =========================================================
+   MAIN CONTENT
+========================================================= */
+
+.content {
+  position: relative;
+  z-index: 3;
+  width: min(1220px, calc(100% - 80px));
+  margin: 70px auto 0;
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  column-gap: clamp(65px, 8vw, 125px);
+}
+
+/* =========================================================
+   LEFT PANEL
+========================================================= */
+
+.leftPanel {
+  padding-bottom: 65px;
+}
+
+.leftContent {
+  max-width: 600px;
+}
+
+.mainTitle {
+  font-size: clamp(3rem, 5vw, 4.55rem);
+  line-height: 1.04;
+  letter-spacing: -0.055em;
+  font-weight: 830;
+  color: var(--navy);
+}
+
+.teal {
+  color: var(--teal-dark);
+}
+
+.titleLine {
+  width: 73px;
+  height: 4px;
+  margin-top: 30px;
+  border-radius: 10px;
+  background: var(--teal);
+}
+
+.portalLabel {
+  margin-top: 30px;
+  font-size: clamp(1.2rem, 2vw, 1.55rem);
+  line-height: 1.4;
+  color: #61738f;
+  font-weight: 500;
+}
+
+.description {
+  max-width: 570px;
+  margin-top: 19px;
+  font-size: 17px;
+  line-height: 1.75;
+  color: #334b6b;
+}
+
+/* =========================================================
+   RIGHT PANEL
+========================================================= */
+
+.rightPanel {
+  position: relative;
+  width: 100%;
+  padding: 28px 0 45px clamp(0px, 1vw, 15px);
+}
+
+.rightPanel::before {
+  content: "";
+  position: absolute;
+  left: -60px;
+  top: -35px;
+  width: 1px;
+  height: calc(100% + 70px);
+  background:
+    linear-gradient(
+      to bottom,
+      transparent,
+      #dbe6eb 12%,
+      #dbe6eb 88%,
+      transparent
+    );
+}
+
+.loginContent {
+  max-width: 580px;
+  margin-left: auto;
+}
+
+/* =========================================================
+   WELCOME HEADER
+========================================================= */
+
+.welcome {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 34px;
+}
+
+.welcomeIcon {
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  color: var(--teal-dark);
+}
+
+.welcomeIcon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.welcomeTitle {
+  font-size: clamp(1.55rem, 2.4vw, 2rem);
+  line-height: 1.2;
+  font-weight: 800;
+  color: var(--navy);
+}
+
+.welcomeSubtitle {
+  margin-top: 9px;
+  font-size: 16px;
+  line-height: 1.5;
+  color: #697b95;
+}
+
+/* =========================================================
+   FORM
+========================================================= */
+
+.formGroup {
+  margin-bottom: 26px;
+}
+
+.formLabel {
+  display: block;
+  margin-bottom: 10px;
+  font-size: 15px;
+  font-weight: 750;
+  color: var(--navy);
+}
+
+.inputWrapper {
+  position: relative;
+  width: 100%;
+}
+
+.inputIcon {
+  position: absolute;
+  left: 17px;
+  top: 50%;
+  width: 24px;
+  height: 24px;
+  transform: translateY(-50%);
+  color: var(--teal-dark);
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.inputIcon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.formInput {
+  width: 100%;
+  height: 63px;
+  padding: 0 55px 0 59px;
+  border-radius: 12px;
+  border: 1.5px solid #cedce5;
+  background: rgba(255, 255, 255, 0.82);
+  color: var(--navy);
+  font-size: 16px;
+  outline: none;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    background 0.2s ease;
+}
+
+.formInput::placeholder {
+  color: #7c8da4;
+}
+
+.formInput:hover {
+  border-color: #b7ccd7;
+  background: #ffffff;
+}
+
+.formInput:focus {
+  border-color: var(--teal);
+  background: #ffffff;
+  box-shadow: 0 0 0 4px rgba(18, 201, 192, 0.09);
+}
+
+.formInputError {
+  border-color: #f43f5e !important;
+}
+
+.formInputError:focus {
+  box-shadow: 0 0 0 4px rgba(244, 63, 94, 0.12) !important;
+}
+
+/* =========================================================
+   PASSWORD EYE TOGGLE
+========================================================= */
+
+.passwordToggle {
+  position: absolute;
+  right: 17px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: none;
+  background: transparent;
+  color: #72849e;
+  padding: 0;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.passwordToggle:hover {
+  color: var(--teal-dark);
+}
+
+.passwordToggle svg {
+  width: 21px;
+  height: 21px;
+}
+
+/* =========================================================
+   LOGIN BUTTON
+========================================================= */
+
+.loginBtn {
+  width: 100%;
+  height: 62px;
+  margin-top: 5px;
+  border: none;
+  border-radius: 12px;
+  background:
+    linear-gradient(
+      135deg,
+      #11c9bf 0%,
+      #0db4af 100%
+    );
+  color: #ffffff;
+  font-size: 17px;
+  font-weight: 760;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
+  box-shadow: 0 11px 25px rgba(13, 181, 175, 0.20);
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    filter 0.2s ease;
+  cursor: pointer;
+}
+
+.loginBtn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 15px 30px rgba(13, 181, 175, 0.27);
+  filter: brightness(1.025);
+}
+
+.loginBtn:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.loginBtn:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.loginBtn svg {
+  width: 22px;
+  height: 22px;
+}
+
+/* Error Banner */
+.errorBanner {
+  margin-bottom: 22px;
+  padding: 14px 18px;
+  background: #fff1f2;
+  border: 1px solid #fecdd3;
+  border-radius: 10px;
+  color: #be123c;
+  font-size: 14px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Demo Credentials Hint */
+.demoHint {
+  margin-top: 20px;
+  text-align: center;
+  font-size: 12px;
+  color: #8396ad;
+}
+
+.demoCode {
+  background: rgba(18, 201, 192, 0.10);
+  color: var(--teal-dark);
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  font-weight: 600;
+}
+
+/* =========================================================
+   FOOTER
+========================================================= */
+
+.footer {
+  position: relative;
+  z-index: 4;
+  width: min(1220px, calc(100% - 80px));
+  margin: 60px auto 18px;
+  padding-top: 19px;
+  border-top: 1px solid rgba(24, 194, 189, 0.28);
+  text-align: center;
+  color: #697b94;
+  font-size: 13px;
+}
+
+.footerMain {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 13px;
+  line-height: 1.5;
+}
+
+.footerDot {
+  color: var(--teal-dark);
+  font-size: 16px;
+}
+
+.footerShield {
+  width: 17px;
+  height: 17px;
+  color: var(--teal-dark);
+}
+
+.copyright {
+  margin-top: 7px;
+}
+
+/* =========================================================
+   RESPONSIVE: TABLET
+========================================================= */
+
+@media (max-width: 1000px) {
+  .topBar {
+    padding: 35px 40px 0;
+  }
+
+  .content {
+    width: calc(100% - 70px);
+    margin-top: 55px;
+    column-gap: 60px;
+  }
+
+  .mainTitle {
+    font-size: clamp(2.7rem, 5.3vw, 4rem);
+  }
+
+  .description {
+    font-size: 15px;
+  }
+
+  .rightPanel::before {
+    left: -30px;
+  }
+
+  .footer {
+    width: calc(100% - 70px);
+  }
+
+  .dotPattern {
+    right: 35px;
+  }
+}
+
+/* =========================================================
+   RESPONSIVE: MOBILE
+========================================================= */
+
+@media (max-width: 760px) {
+  .loginPage {
+    min-height: 100svh;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  /* Logo */
+  .topBar {
+    padding: 26px 22px 0;
+  }
+
+  .logoImage {
+    height: 38px;
+  }
+
+  /* Main */
+  .content {
+    width: calc(100% - 44px);
+    margin: 40px auto 0;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 48px;
+  }
+
+  /* Left */
+  .leftPanel {
+    padding-bottom: 0;
+  }
+
+  .mainTitle {
+    font-size: clamp(2.5rem, 10vw, 3.35rem);
+    line-height: 1.02;
+  }
+
+  .titleLine {
+    margin-top: 22px;
+  }
+
+  .portalLabel {
+    margin-top: 22px;
+    font-size: 18px;
+  }
+
+  .description {
+    margin-top: 13px;
+    font-size: 14px;
+    line-height: 1.65;
+    max-width: 500px;
+  }
+
+  /* Right */
+  .rightPanel {
+    padding: 0 0 35px;
+  }
+
+  .rightPanel::before {
+    display: none;
+  }
+
+  .loginContent {
+    max-width: none;
+  }
+
+  .welcome {
+    margin-bottom: 28px;
+  }
+
+  .welcomeTitle {
+    font-size: 25px;
+  }
+
+  .welcomeSubtitle {
+    font-size: 14px;
+  }
+
+  .formGroup {
+    margin-bottom: 21px;
+  }
+
+  .formLabel {
+    margin-bottom: 8px;
+  }
+
+  .formInput {
+    height: 58px;
+  }
+
+  .loginBtn {
+    height: 58px;
+  }
+
+  /* Footer */
+  .footer {
+    width: calc(100% - 44px);
+    margin-top: auto;
+    font-size: 11px;
+    padding-top: 15px;
+  }
+
+  .footerMain {
+    flex-wrap: wrap;
+    gap: 7px 10px;
+  }
+
+  .copyright {
+    margin-top: 6px;
+  }
+
+  /* Background */
+  .watermark {
+    left: -100px;
+    top: 205px;
+    width: 250px;
+    height: 250px;
+    opacity: 0.055;
+  }
+
+  .dotPattern {
+    width: 88px;
+    height: 88px;
+    top: 105px;
+    right: 20px;
+    background-size: 18px 18px;
+  }
+
+  .dotPatternBottom {
+    left: 15px;
+    bottom: 95px;
+  }
+
+  .bgCircleTopLeft {
+    width: 390px;
+    height: 390px;
+    top: -290px;
+    left: -145px;
+  }
+
+  .bgCircleTopRight {
+    width: 320px;
+    height: 320px;
+    top: -205px;
+    right: -190px;
+  }
+
+  .bgBottomLeft {
+    width: 330px;
+    height: 330px;
+    left: -205px;
+    bottom: -250px;
+  }
+}
+
+/* =========================================================
+   RESPONSIVE: SMALL PHONES
+========================================================= */
+
+@media (max-width: 430px) {
+  .topBar {
+    padding: 22px 18px 0;
+  }
+
+  .logoImage {
+    height: 34px;
+  }
+
+  .content {
+    width: calc(100% - 36px);
+    margin-top: 36px;
+  }
+
+  .mainTitle {
+    font-size: 2.35rem;
+  }
+
+  .portalLabel {
+    font-size: 16px;
+  }
+
+  .description {
+    font-size: 13.5px;
+  }
+
+  .welcome {
+    gap: 11px;
+  }
+
+  .welcomeIcon {
+    width: 37px;
+    height: 37px;
+  }
+
+  .welcomeTitle {
+    font-size: 21px;
+  }
+
+  .welcomeSubtitle {
+    font-size: 13px;
+  }
+
+  .formInput {
+    height: 56px;
+    padding-left: 53px;
+  }
+
+  .loginBtn {
+    height: 56px;
+    font-size: 15px;
+  }
+
+  .footer {
+    width: calc(100% - 36px);
+  }
+}
+
+/* =========================================================
+   REDUCED MOTION
+========================================================= */
+
+@media (prefers-reduced-motion: reduce) {
+  .loginPage,
+  .loginPage *,
+  .loginPage *::before,
+  .loginPage *::after {
+    transition: none !important;
+  }
+}
+

@@ -126,7 +126,7 @@ export const QuestionForm: React.FC<QuestionFormProps> = ({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6 max-w-4xl">
+    <form onSubmit={handleSubmit} className="space-y-6 max-w-4xl mx-auto">
       <div className="flex items-center justify-between">
         <Button
           type="button"
@@ -143,12 +143,14 @@ export const QuestionForm: React.FC<QuestionFormProps> = ({
       </div>
 
       {error && (
-        <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-md">
-          {error}
+        <div className="p-4 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-2xl font-semibold flex items-center gap-2">
+          <span>⚠️</span>
+          <span>{error}</span>
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-white p-5 rounded-lg border border-gray-200">
+      {/* Primary Classification Card */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-5 bg-white p-6 rounded-3xl border border-gray-100/90 shadow-[0_2px_16px_rgba(0,0,0,0.02)]">
         <Select
           label="Category"
           value={category}
@@ -189,7 +191,8 @@ export const QuestionForm: React.FC<QuestionFormProps> = ({
         />
       </div>
 
-      <div className="bg-white p-5 rounded-lg border border-gray-200 space-y-4">
+      {/* Main Details Card */}
+      <div className="bg-white p-6 sm:p-7 rounded-3xl border border-gray-100/90 shadow-[0_2px_16px_rgba(0,0,0,0.02)] space-y-5">
         <Textarea
           label="Question Prompt / Problem Description"
           value={questionText}
@@ -201,34 +204,36 @@ export const QuestionForm: React.FC<QuestionFormProps> = ({
 
         {/* MCQ Specific Fields */}
         {questionType === 'mcq' && (
-          <div className="space-y-3 pt-2">
+          <div className="space-y-4 pt-2">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-semibold text-gray-700">Options (MCQ)</label>
+              <label className="text-xs font-bold text-gray-800">Options (MCQ)</label>
               <Button type="button" variant="outline" size="sm" onClick={handleAddOption} icon={<Plus className="w-3.5 h-3.5" />}>
                 Add Option
               </Button>
             </div>
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               {options.map((opt, idx) => (
-                <div key={idx} className="flex items-center gap-2">
+                <div key={idx} className="flex items-center gap-3">
                   <input
                     type="radio"
                     name="correctOptionRadio"
                     checked={correctAnswer === opt}
                     onChange={() => setCorrectAnswer(opt)}
-                    className="h-4 w-4 text-[#18E6D2] focus:ring-[#18E6D2]"
+                    className="h-4 w-4 text-[#12C9C0] focus:ring-[#12C9C0] cursor-pointer"
                     title="Mark as correct answer"
                   />
-                  <Input
-                    value={opt}
-                    onChange={(e) => handleOptionChange(idx, e.target.value)}
-                    placeholder={`Option ${idx + 1}`}
-                  />
+                  <div className="flex-1">
+                    <Input
+                      value={opt}
+                      onChange={(e) => handleOptionChange(idx, e.target.value)}
+                      placeholder={`Option ${idx + 1}`}
+                    />
+                  </div>
                   {options.length > 2 && (
                     <button
                       type="button"
                       onClick={() => handleRemoveOption(idx)}
-                      className="text-gray-400 hover:text-red-500 p-1"
+                      className="w-8 h-8 rounded-xl hover:bg-rose-50 text-gray-400 hover:text-rose-600 flex items-center justify-center transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -236,7 +241,7 @@ export const QuestionForm: React.FC<QuestionFormProps> = ({
                 </div>
               ))}
             </div>
-            <p className="text-[11px] text-gray-500">
+            <p className="text-xs text-gray-400 font-medium">
               Select the radio button next to the option that represents the correct answer.
             </p>
           </div>
@@ -255,8 +260,8 @@ export const QuestionForm: React.FC<QuestionFormProps> = ({
 
         {/* MySQL Practical Fields */}
         {category === 'mysql_practical' && (
-          <div className="space-y-4 pt-2">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="space-y-5 pt-2">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <Select
                 label="Expected SQL Statement Type"
                 value={expectedStatementType}
@@ -282,9 +287,9 @@ export const QuestionForm: React.FC<QuestionFormProps> = ({
 
             {/* DML Verification Query */}
             {['insert', 'update', 'delete'].includes(expectedStatementType) && (
-              <div className="bg-amber-50/70 border border-amber-200 p-4 rounded-md space-y-3">
+              <div className="bg-amber-50/70 border border-amber-200 p-5 rounded-2xl space-y-3">
                 <label className="block text-xs font-bold text-amber-900">
-                  Verification SELECT Query (Executed against candidate's modified clone to verify DML changes)
+                  Verification SELECT Query (Executed against candidate&apos;s modified clone to verify DML changes)
                 </label>
                 <Input
                   value={verificationQuery}
@@ -292,8 +297,8 @@ export const QuestionForm: React.FC<QuestionFormProps> = ({
                   placeholder="e.g. SELECT * FROM employees WHERE department = 'Marketing';"
                   className="font-mono text-xs"
                 />
-                <p className="text-[11px] text-amber-800">
-                  The system will run the candidate's INSERT/UPDATE/DELETE query, then execute this verification query to confirm the expected rows and values.
+                <p className="text-xs text-amber-800">
+                  The system will run the candidate&apos;s INSERT/UPDATE/DELETE query, then execute this verification query to confirm the expected rows and values.
                 </p>
               </div>
             )}
@@ -304,15 +309,15 @@ export const QuestionForm: React.FC<QuestionFormProps> = ({
                 <ExpectedResultEditor value={expectedResultSet} onChange={setExpectedResultSet} />
 
                 {expectedStatementType === 'select' && (
-                  <div className="flex items-center gap-2 pt-1">
+                  <div className="flex items-center gap-2.5 pt-1">
                     <input
                       type="checkbox"
                       id="orderSensitive"
                       checked={orderSensitive}
                       onChange={(e) => setOrderSensitive(e.target.checked)}
-                      className="h-4 w-4 text-[#18E6D2] rounded border-gray-300 focus:ring-[#18E6D2]"
+                      className="h-4 w-4 text-[#12C9C0] rounded border-gray-300 focus:ring-[#12C9C0] cursor-pointer"
                     />
-                    <label htmlFor="orderSensitive" className="text-xs font-semibold text-gray-700">
+                    <label htmlFor="orderSensitive" className="text-xs font-bold text-gray-700 cursor-pointer">
                       Order-sensitive row comparison (Check if question explicitly asks for ORDER BY)
                     </label>
                   </div>
@@ -322,8 +327,8 @@ export const QuestionForm: React.FC<QuestionFormProps> = ({
 
             {/* DDL Schema Specification */}
             {['create', 'alter'].includes(expectedStatementType) && (
-              <div className="space-y-2 bg-gray-50 p-4 rounded-md border border-gray-200">
-                <label className="text-xs font-semibold text-gray-700">
+              <div className="space-y-2.5 bg-gray-50 p-5 rounded-2xl border border-gray-200">
+                <label className="text-xs font-bold text-gray-700">
                   Expected Schema Definition (Column Names &amp; Types to verify via PRAGMA)
                 </label>
                 <Textarea
@@ -333,7 +338,7 @@ export const QuestionForm: React.FC<QuestionFormProps> = ({
                   rows={3}
                   className="font-mono text-xs"
                 />
-                <p className="text-[11px] text-gray-500">
+                <p className="text-xs text-gray-400">
                   Enter JSON array of column definitions or leave blank for basic execution verification.
                 </p>
               </div>
@@ -343,7 +348,7 @@ export const QuestionForm: React.FC<QuestionFormProps> = ({
 
         {/* Excel Formula Fields */}
         {category === 'excel_formula' && (
-          <div className="space-y-4 pt-2">
+          <div className="space-y-5 pt-2">
             <SampleGridEditor value={sampleGridData} onChange={setSampleGridData} />
             <FormulaPatternList value={acceptableFormulas} onChange={setAcceptableFormulas} />
           </div>

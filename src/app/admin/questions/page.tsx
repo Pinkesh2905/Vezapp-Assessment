@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
@@ -92,11 +91,14 @@ export default function QuestionsPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8 max-w-7xl mx-auto">
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-gray-900">Question Bank Manager</h1>
-          <p className="text-xs text-gray-500 mt-1">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-950 tracking-tight">
+            Question Bank Manager
+          </h1>
+          <p className="text-xs sm:text-sm text-gray-500 font-normal mt-1">
             Create, view, and organize candidate assessment questions across all 4 skill domains.
           </p>
         </div>
@@ -105,17 +107,19 @@ export default function QuestionsPage() {
         </Link>
       </div>
 
-      <Card className="!p-4">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex flex-wrap gap-1 border-b md:border-b-0 pb-2 md:pb-0 border-gray-100">
+      {/* Filter and Search Bar Card */}
+      <div className="bg-white rounded-3xl border border-gray-100/90 shadow-[0_2px_16px_rgba(0,0,0,0.02)] p-4 sm:p-5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          {/* Category Filter Pills */}
+          <div className="flex flex-wrap gap-1.5">
             {CATEGORIES.map((cat) => (
               <button
                 key={cat.id}
                 onClick={() => setSelectedCategory(cat.id)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
+                className={`px-3.5 py-2 text-xs font-bold rounded-xl sm:rounded-2xl transition-all cursor-pointer ${
                   selectedCategory === cat.id
-                    ? 'bg-[#18E6D2] text-gray-900 font-semibold'
-                    : 'text-gray-600 hover:bg-gray-100'
+                    ? 'bg-gradient-to-r from-[#12c5bb] to-[#10b8b2] text-white shadow-[0_4px_14px_rgba(18,197,187,0.25)]'
+                    : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
                 }`}
               >
                 {cat.label}
@@ -123,22 +127,25 @@ export default function QuestionsPage() {
             ))}
           </div>
 
-          <form onSubmit={handleSearchSubmit} className="flex gap-2 w-full md:w-64">
+          {/* Search Form */}
+          <form onSubmit={handleSearchSubmit} className="flex gap-2 w-full lg:w-72">
             <Input
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search question text..."
-              className="text-xs"
+              className="text-xs !min-h-[40px]"
             />
             <Button type="submit" variant="secondary" size="sm" icon={<Search className="w-3.5 h-3.5" />}>
               Search
             </Button>
           </form>
         </div>
-      </Card>
+      </div>
 
+      {/* Main Table */}
       {loading ? (
-        <div className="p-12 text-center text-sm text-gray-500 bg-white rounded-lg border border-gray-200">
+        <div className="p-16 text-center text-sm text-gray-400 bg-white rounded-3xl border border-gray-100/90 shadow-[0_4px_24px_rgba(0,0,0,0.02)]">
+          <div className="animate-spin w-6 h-6 border-2 border-[#12C9C0] border-t-transparent rounded-full mx-auto mb-3" />
           Loading questions...
         </div>
       ) : (
@@ -147,27 +154,30 @@ export default function QuestionsPage() {
           emptyText="No questions found. Add your first question to build the bank."
         >
           {questions.map((q) => (
-            <tr key={q.id} className="hover:bg-gray-50/60 transition-colors">
-              <td className="px-4 py-3 max-w-md">
-                <p className="text-xs font-medium text-gray-900 line-clamp-2">{q.questionText}</p>
+            <tr key={q.id} className="hover:bg-[#F8FBFC] transition-colors">
+              <td className="px-5 py-4 max-w-md">
+                <p className="text-xs sm:text-sm font-semibold text-gray-900 line-clamp-2 leading-relaxed">
+                  {q.questionText}
+                </p>
               </td>
-              <td className="px-4 py-3 whitespace-nowrap">{getCategoryBadge(q.category)}</td>
-              <td className="px-4 py-3 whitespace-nowrap text-xs text-gray-600 capitalize">
+              <td className="px-5 py-4 whitespace-nowrap">{getCategoryBadge(q.category)}</td>
+              <td className="px-5 py-4 whitespace-nowrap text-xs text-gray-600 capitalize font-medium">
                 {q.questionType.replace('_', ' ')}
               </td>
-              <td className="px-4 py-3 whitespace-nowrap">{getDifficultyBadge(q.difficulty)}</td>
-              <td className="px-4 py-3 whitespace-nowrap">
-                <div className="flex items-center gap-2">
+              <td className="px-5 py-4 whitespace-nowrap">{getDifficultyBadge(q.difficulty)}</td>
+              <td className="px-5 py-4 whitespace-nowrap">
+                <div className="flex items-center gap-1.5">
                   <Link href={`/admin/questions/${q.id}`}>
-                    <button className="text-gray-500 hover:text-gray-800 p-1 rounded-md hover:bg-gray-100 transition-colors">
-                      <Edit2 className="w-4 h-4" />
+                    <button className="w-8 h-8 rounded-xl hover:bg-gray-100 text-gray-500 hover:text-gray-800 flex items-center justify-center transition-colors shadow-2xs">
+                      <Edit2 className="w-3.5 h-3.5" />
                     </button>
                   </Link>
                   <button
                     onClick={() => handleDelete(q.id)}
-                    className="text-gray-400 hover:text-rose-600 p-1 rounded-md hover:bg-gray-100 transition-colors"
+                    className="w-8 h-8 rounded-xl hover:bg-rose-50 text-gray-400 hover:text-rose-600 flex items-center justify-center transition-colors cursor-pointer"
+                    title="Delete question"
                   >
-                    <Trash2 className="w-4 h-4" />
+                    <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </td>

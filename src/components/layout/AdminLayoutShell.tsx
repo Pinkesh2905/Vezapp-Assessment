@@ -14,11 +14,11 @@ export const AdminLayoutShell: React.FC<{ children: React.ReactNode }> = ({ chil
   }
 
   return (
-    <div className="flex min-h-screen bg-gray-50 text-gray-900 print:bg-white print:p-0 print:block print:min-h-0">
+    <div className="flex min-h-screen bg-[#F8FBFC] text-gray-900 print:bg-white print:p-0 print:block print:min-h-0">
       <AdminSidebar />
       <div className="flex-1 flex flex-col min-w-0 print:block print:p-0 print:w-full">
         <AdminHeader />
-        <main className="flex-1 p-6 overflow-y-auto print:p-0 print:overflow-visible print:block print:w-full">
+        <main className="flex-1 p-6 sm:p-8 md:p-10 overflow-y-auto print:p-0 print:overflow-visible print:block print:w-full">
           {children}
         </main>
       </div>

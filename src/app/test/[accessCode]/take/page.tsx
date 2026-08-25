@@ -12,8 +12,14 @@ import { ExcelGrid } from '@/components/test/ExcelGrid';
 import { FormulaInput } from '@/components/test/FormulaInput';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
-import { Card } from '@/components/ui/Card';
-import { ChevronLeft, ChevronRight, CheckCircle, AlertTriangle } from 'lucide-react';
+import { 
+  ChevronLeft, 
+  ChevronRight, 
+  CheckCircle, 
+  AlertTriangle, 
+  Maximize, 
+  ShieldAlert 
+} from 'lucide-react';
 
 export default function TakeTestPage({
   params,
@@ -31,6 +37,12 @@ export default function TakeTestPage({
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [showSubmitModal, setShowSubmitModal] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Fullscreen state tracking
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(true);
+  const [showFullscreenOverlay, setShowFullscreenOverlay] = useState<boolean>(false);
+  const hasInitializedFullscreenRef = useRef(false);
+  const mainScrollRef = useRef<HTMLDivElement>(null);
 
   // Fetch Session Data
   useEffect(() => {
@@ -74,6 +86,51 @@ export default function TakeTestPage({
       .finally(() => setLoading(false));
   }, [accessCode, router]);
 
+  // Fullscreen Detection & Anti-Cheat Monitor
+  useEffect(() => {
+    const checkFullscreen = () => {
+      const fsElement =
+        document.fullscreenElement ||
+        (document as any).webkitFullscreenElement ||
+        (document as any).mozFullScreenElement ||
+        (document as any).msFullscreenElement;
+
+      const inFullscreen = Boolean(fsElement);
+      setIsFullscreen(inFullscreen);
+
+      if (hasInitializedFullscreenRef.current) {
+        if (!inFullscreen) {
+          setShowFullscreenOverlay(true);
+          // Log tab switch / fullscreen exit violation
+          fetch(`/api/test/${accessCode}/tab-switch`, { method: 'POST' }).catch(() => {});
+        } else {
+          setShowFullscreenOverlay(false);
+        }
+      } else {
+        // Mark as initialized after first tick
+        hasInitializedFullscreenRef.current = true;
+        if (!inFullscreen) {
+          setShowFullscreenOverlay(true);
+        }
+      }
+    };
+
+    document.addEventListener('fullscreenchange', checkFullscreen);
+    document.addEventListener('webkitfullscreenchange', checkFullscreen);
+    document.addEventListener('mozfullscreenchange', checkFullscreen);
+    document.addEventListener('MSFullscreenChange', checkFullscreen);
+
+    // Initial check
+    checkFullscreen();
+
+    return () => {
+      document.removeEventListener('fullscreenchange', checkFullscreen);
+      document.removeEventListener('webkitfullscreenchange', checkFullscreen);
+      document.removeEventListener('mozfullscreenchange', checkFullscreen);
+      document.removeEventListener('MSFullscreenChange', checkFullscreen);
+    };
+  }, [accessCode]);
+
   // Anti-Cheat: Visibility Change Listener (Tab Switch Tracking)
   useEffect(() => {
     const handleVisibilityChange = () => {
@@ -92,6 +149,22 @@ export default function TakeTestPage({
     document.addEventListener('contextmenu', preventCopy);
     return () => document.removeEventListener('contextmenu', preventCopy);
   }, []);
+
+  const requestFullscreenMode = async () => {
+    try {
+      if (document.documentElement.requestFullscreen) {
+        await document.documentElement.requestFullscreen();
+      } else if ((document.documentElement as any).webkitRequestFullscreen) {
+        await (document.documentElement as any).webkitRequestFullscreen();
+      } else if ((document.documentElement as any).msRequestFullscreen) {
+        await (document.documentElement as any).msRequestFullscreen();
+      }
+      setShowFullscreenOverlay(false);
+      setIsFullscreen(true);
+    } catch (err) {
+      console.warn('Unable to enter fullscreen:', err);
+    }
+  };
 
   const saveCurrentAnswer = async (qId: string, ansValue: string, outputVal?: any) => {
     try {
@@ -119,11 +192,17 @@ export default function TakeTestPage({
   };
 
   const handlePrev = () => {
-    if (currentIndex > 0) setCurrentIndex(currentIndex - 1);
+    if (currentIndex > 0) {
+      setCurrentIndex(currentIndex - 1);
+      mainScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
 
   const handleNext = () => {
-    if (currentIndex < questions.length - 1) setCurrentIndex(currentIndex + 1);
+    if (currentIndex < questions.length - 1) {
+      setCurrentIndex(currentIndex + 1);
+      mainScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
 
   const handleSubmitFinal = async () => {
@@ -134,6 +213,12 @@ export default function TakeTestPage({
       });
       const data = await res.json();
       if (data.success) {
+        // Exit fullscreen on finish if supported
+        try {
+          if (document.exitFullscreen) await document.exitFullscreen();
+        } catch {
+          // ignore
+        }
         router.push(`/test/${accessCode}/submitted`);
       } else {
         alert(data.error || 'Failed to submit test');
@@ -147,19 +232,22 @@ export default function TakeTestPage({
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-        <p className="text-xs text-gray-500">Loading question paper...</p>
+      <div className="h-screen w-screen bg-[#F8FBFC] flex items-center justify-center p-4">
+        <div className="text-center text-sm text-gray-400">
+          <div className="animate-spin w-7 h-7 border-3 border-[#12C9C0] border-t-transparent rounded-full mx-auto mb-3" />
+          Loading question paper...
+        </div>
       </div>
     );
   }
 
   if (error || questions.length === 0) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-        <Card className="max-w-md w-full !p-6 text-center">
-          <h2 className="text-base font-bold text-gray-900 mb-2">Error</h2>
-          <p className="text-xs text-gray-600">{error || 'No questions found in this assessment.'}</p>
-        </Card>
+      <div className="h-screen w-screen bg-[#F8FBFC] flex items-center justify-center p-4">
+        <div className="max-w-md w-full p-8 text-center bg-white rounded-3xl border border-gray-100 shadow-[0_12px_36px_rgba(13,35,63,0.08)]">
+          <h2 className="text-lg font-bold text-gray-900 mb-2">Assessment Error</h2>
+          <p className="text-xs sm:text-sm text-gray-500">{error || 'No questions found in this assessment.'}</p>
+        </div>
       </div>
     );
   }
@@ -214,7 +302,7 @@ export default function TakeTestPage({
       );
     }
 
-    // Phase 6: CodeMirror 6 SQL Practical Editor with Ephemeral Sandbox
+    // SQL Practical Editor with Ephemeral Sandbox
     if (currentQuestion.category === 'mysql_practical') {
       return (
         <SqlEditor
@@ -262,47 +350,56 @@ export default function TakeTestPage({
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col select-none">
-      {/* Distraction-Free Header */}
-      <TestHeader
-        testTitle={session.testTemplate?.name}
-        candidateName={session.candidateName}
-        timerComponent={
-          <Timer
-            timeLimitMinutes={session.testTemplate?.timeLimitMinutes || 60}
-            startedAt={session.startedAt}
-            onTimeExpired={handleSubmitFinal}
-          />
-        }
-      />
+    <div className="h-screen w-screen overflow-hidden flex flex-col bg-[#F8FBFC] select-none relative">
+      {/* 1. Header (Fixed Height, Shrink 0) */}
+      <div className="shrink-0 z-40">
+        <TestHeader
+          testTitle={session.testTemplate?.name}
+          candidateName={session.candidateName}
+          isFullscreen={isFullscreen}
+          onRequestFullscreen={requestFullscreenMode}
+          timerComponent={
+            <Timer
+              timeLimitMinutes={session.testTemplate?.timeLimitMinutes || 60}
+              startedAt={session.startedAt}
+              onTimeExpired={handleSubmitFinal}
+            />
+          }
+        />
+      </div>
 
-      {/* Main Container */}
-      <main className="flex-1 max-w-4xl w-full mx-auto p-4 md:p-6 pb-28">
-        <Card className="!p-6 space-y-6 shadow-xs">
-          {/* Section Header */}
-          <div className="border-b border-gray-100 pb-4 flex items-center justify-between">
-            <h2 className="text-xs font-bold text-gray-700 uppercase tracking-wide">
-              {getSectionTitle(currentQuestion.category)}
-            </h2>
-            <span className="text-[11px] text-gray-500 font-medium">
-              Difficulty: <strong className="capitalize text-gray-800">{currentQuestion.difficulty}</strong>
-            </span>
+      {/* 2. Scrollable Middle Area (Flex 1, Independent Scroll) */}
+      <main
+        ref={mainScrollRef}
+        className="flex-1 overflow-y-auto w-full px-4 py-6 md:px-8 overscroll-contain"
+      >
+        <div className="max-w-4xl mx-auto space-y-6 pb-16">
+          <div className="bg-white rounded-3xl border border-gray-100/90 shadow-[0_2px_18px_rgba(0,0,0,0.03)] p-6 sm:p-8 space-y-6">
+            {/* Section Header */}
+            <div className="border-b border-gray-100 pb-4 flex items-center justify-between">
+              <h2 className="text-xs font-bold text-gray-700 uppercase tracking-wide">
+                {getSectionTitle(currentQuestion.category)}
+              </h2>
+              <span className="text-xs text-gray-400 font-medium">
+                Difficulty: <strong className="capitalize text-gray-800 font-bold">{currentQuestion.difficulty}</strong>
+              </span>
+            </div>
+
+            {/* Progress Bar */}
+            <ProgressBar
+              current={currentIndex + 1}
+              total={questions.length}
+              categoryName={currentQuestion.category.replace('_', ' ').toUpperCase()}
+            />
+
+            {/* Question Body */}
+            <div className="pt-2">{renderQuestionBody()}</div>
           </div>
-
-          {/* Progress Bar */}
-          <ProgressBar
-            current={currentIndex + 1}
-            total={questions.length}
-            categoryName={currentQuestion.category.replace('_', ' ').toUpperCase()}
-          />
-
-          {/* Question Body */}
-          <div className="pt-2">{renderQuestionBody()}</div>
-        </Card>
+        </div>
       </main>
 
-      {/* Sticky Bottom Action Bar */}
-      <footer className="fixed bottom-0 inset-x-0 bg-white border-t border-gray-200 px-6 py-3.5 z-30 shadow-md">
+      {/* 3. Action Bar (Fixed at Bottom, Shrink 0, Never Overlaps Content) */}
+      <footer className="shrink-0 bg-white/95 backdrop-blur-md border-t border-gray-100 px-6 py-4 z-30 shadow-[0_-4px_20px_rgba(0,0,0,0.03)]">
         <div className="max-w-4xl mx-auto flex items-center justify-between">
           <Button
             variant="outline"
@@ -314,8 +411,8 @@ export default function TakeTestPage({
             Previous
           </Button>
 
-          <div className="text-xs text-gray-500 font-medium hidden sm:block">
-            Answered: <strong className="text-gray-900">{answeredCount}</strong> / {questions.length}
+          <div className="text-xs text-gray-400 font-medium hidden sm:block">
+            Answered: <strong className="text-gray-900 font-bold">{answeredCount}</strong> / {questions.length}
           </div>
 
           <div className="flex items-center gap-3">
@@ -342,6 +439,42 @@ export default function TakeTestPage({
         </div>
       </footer>
 
+      {/* Fullscreen Required Blocking Overlay */}
+      {showFullscreenOverlay && (
+        <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.3)] border border-gray-100 max-w-md w-full p-7 text-center space-y-5 animate-in fade-in zoom-in-95">
+            <div className="w-14 h-14 bg-amber-50 text-amber-600 rounded-full flex items-center justify-center mx-auto shadow-xs">
+              <ShieldAlert className="w-7 h-7" />
+            </div>
+
+            <div>
+              <h3 className="text-lg font-extrabold text-gray-950">Full-Screen Mode Required</h3>
+              <p className="text-xs sm:text-sm text-gray-500 mt-2 leading-relaxed">
+                To prevent unfair advantages and maintain proctoring integrity, this assessment must be completed in active full-screen mode.
+              </p>
+            </div>
+
+            <div className="p-3.5 bg-amber-50/70 border border-amber-200 rounded-2xl text-[11px] font-semibold text-amber-800 text-left flex items-start gap-2.5">
+              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <span>
+                Exiting full screen or navigating away from this window is logged and will be flagged in your evaluation report.
+              </span>
+            </div>
+
+            <Button
+              type="button"
+              variant="primary"
+              size="lg"
+              className="w-full"
+              onClick={requestFullscreenMode}
+              icon={<Maximize className="w-4 h-4" />}
+            >
+              Re-enter Full Screen Mode
+            </Button>
+          </div>
+        </div>
+      )}
+
       {/* Submit Confirmation Modal */}
       <Modal
         isOpen={showSubmitModal}
@@ -353,26 +486,26 @@ export default function TakeTestPage({
               Back to Test
             </Button>
             <Button variant="primary" onClick={handleSubmitFinal} isLoading={submitting}>
-              Confirm & Submit Now
+              Confirm &amp; Submit Now
             </Button>
           </>
         }
       >
-        <div className="space-y-3">
-          <p className="text-xs text-gray-700 leading-relaxed">
-            You have answered <strong className="text-gray-900">{answeredCount}</strong> out of{' '}
-            <strong className="text-gray-900">{questions.length}</strong> questions.
+        <div className="space-y-4">
+          <p className="text-xs sm:text-sm text-gray-700 leading-relaxed font-medium">
+            You have answered <strong className="text-gray-950 font-bold">{answeredCount}</strong> out of{' '}
+            <strong className="text-gray-950 font-bold">{questions.length}</strong> questions.
           </p>
           {answeredCount < questions.length && (
-            <div className="p-3 bg-amber-50 border border-amber-200 text-amber-800 text-xs rounded-md flex items-start gap-2">
+            <div className="p-3.5 bg-amber-50 border border-amber-200 text-amber-800 text-xs rounded-2xl font-medium flex items-start gap-2.5">
               <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
               <span>
                 You have {questions.length - answeredCount} unanswered question(s). You will not be able to change your answers after submitting.
               </span>
             </div>
           )}
-          <p className="text-[11px] text-gray-500">
-            Are you sure you want to finalize your submission?
+          <p className="text-xs text-gray-400">
+            Are you sure you want to finalize your assessment submission?
           </p>
         </div>
       </Modal>

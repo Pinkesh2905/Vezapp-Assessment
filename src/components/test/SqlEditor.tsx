@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import { sql } from '@codemirror/lang-sql';
 import { Button } from '@/components/ui/Button';
@@ -67,6 +67,7 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
   const [runCount, setRunCount] = useState<number>(0);
   const [rateLimitError, setRateLimitError] = useState<string | null>(null);
   const [showSchema, setShowSchema] = useState(true);
+  const outputSectionRef = useRef<HTMLDivElement>(null);
 
   const handleEditorChange = (value: string) => {
     setQuery(value);
@@ -104,6 +105,11 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
         if (data.queryAttempts) setRunCount(data.queryAttempts);
         onQueryChange(query, data.result);
       }
+
+      // Automatically ensure execution preview is scrolled into view cleanly
+      setTimeout(() => {
+        outputSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }, 120);
     } catch (err: any) {
       setResult({
         success: false,
@@ -115,34 +121,34 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {/* Problem Description */}
       <div>
-        <h2 className="text-base font-semibold text-gray-900 leading-relaxed select-none">
+        <h2 className="text-base sm:text-lg font-bold text-gray-950 leading-relaxed select-none">
           {questionText}
         </h2>
       </div>
 
       {/* Schema Reference Panel (Always visible / toggleable) */}
-      <div className="bg-gray-50 border border-gray-200 rounded-lg overflow-hidden text-xs">
+      <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden shadow-2xs text-xs">
         <div
           onClick={() => setShowSchema(!showSchema)}
-          className="px-3.5 py-2.5 bg-gray-100/90 border-b border-gray-200 flex items-center justify-between cursor-pointer select-none hover:bg-gray-200/60 transition-colors"
+          className="px-4 py-3 bg-[#F8FBFC] border-b border-gray-100 flex items-center justify-between cursor-pointer select-none hover:bg-gray-100/60 transition-colors"
         >
-          <span className="font-bold text-gray-800 flex items-center gap-1.5">
-            <Database className="w-4 h-4 text-[#0F9688]" />
+          <span className="font-bold text-gray-800 flex items-center gap-2">
+            <Database className="w-4 h-4 text-[#089C9A]" />
             Database Schema &amp; Available Tables (Click to {showSchema ? 'collapse' : 'expand'})
           </span>
-          <div className="flex items-center gap-1 text-gray-500 text-[11px]">
+          <div className="flex items-center gap-1 text-gray-400 text-xs font-medium">
             <span>{showSchema ? 'Hide Schema' : 'Show Schema'}</span>
             {showSchema ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
           </div>
         </div>
 
         {showSchema && (
-          <div className="p-3.5 bg-white space-y-3">
+          <div className="p-4 bg-white space-y-3">
             {schemaReference && (
-              <div className="p-2.5 bg-teal-50/70 border border-teal-200 rounded text-teal-900 font-mono text-[11px]">
+              <div className="p-3 bg-[#EDFAF8] border border-teal-100 rounded-xl text-teal-950 font-mono text-xs">
                 <strong>Question Schema Focus:</strong>
                 <p className="mt-0.5 whitespace-pre-wrap">{schemaReference}</p>
               </div>
@@ -152,10 +158,10 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
               {SAMPLE_DATABASE_TABLES.map((table) => (
                 <div
                   key={table.name}
-                  className="p-2.5 bg-gray-50/90 border border-gray-200 rounded-md space-y-1.5"
+                  className="p-3 bg-[#F8FBFC] border border-gray-100 rounded-xl space-y-1.5"
                 >
-                  <div className="flex items-center gap-1.5 font-mono font-bold text-xs text-gray-900 border-b border-gray-200 pb-1">
-                    <Table className="w-3.5 h-3.5 text-[#0F9688]" />
+                  <div className="flex items-center gap-1.5 font-mono font-bold text-xs text-gray-900 border-b border-gray-200/60 pb-1.5">
+                    <Table className="w-3.5 h-3.5 text-[#089C9A]" />
                     <span>{table.name}</span>
                   </div>
                   <ul className="space-y-1 font-mono text-[11px] text-gray-700">
@@ -180,16 +186,16 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
 
       {/* Rate Limit Warning Banner */}
       {rateLimitError && (
-        <div className="p-3 bg-amber-50 border border-amber-200 text-amber-800 text-xs rounded-md flex items-start gap-2">
+        <div className="p-3.5 bg-amber-50 border border-amber-200 text-amber-800 text-xs rounded-2xl flex items-start gap-2.5 font-medium">
           <Info className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
           <span>{rateLimitError}</span>
         </div>
       )}
 
       {/* Code Editor Container */}
-      <div className="border border-gray-300 rounded-lg overflow-hidden shadow-xs">
+      <div className="border border-gray-200 rounded-2xl overflow-hidden shadow-xs">
         {/* Editor Toolbar */}
-        <div className="bg-gray-800 px-4 py-2 flex items-center justify-between border-b border-gray-700">
+        <div className="bg-[#081B3A] px-4 py-2.5 flex items-center justify-between border-b border-gray-800">
           <div className="flex items-center gap-2">
             <span className="h-2.5 w-2.5 rounded-full bg-red-400/80" />
             <span className="h-2.5 w-2.5 rounded-full bg-yellow-400/80" />
@@ -200,7 +206,7 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
           <div className="flex items-center gap-3">
             {runCount > 0 && (
               <span className="text-[11px] font-mono text-gray-400">
-                Runs used: <strong className="text-teal-300">{runCount}</strong>/20
+                Runs used: <strong className="text-[#18E6D2]">{runCount}</strong>/20
               </span>
             )}
             <Button
@@ -217,7 +223,7 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
         </div>
 
         {/* CodeMirror 6 Instance */}
-        <div className="bg-gray-900 text-xs font-mono">
+        <div className="bg-[#09182C] text-xs font-mono">
           <CodeMirror
             value={query}
             height="180px"
@@ -236,8 +242,8 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
       </div>
 
       {/* Result Output Preview */}
-      <div className="space-y-1.5">
-        <label className="block text-xs font-bold text-gray-700 uppercase tracking-wide">
+      <div ref={outputSectionRef} className="space-y-2 pt-1 scroll-mt-24">
+        <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider">
           Query Execution Output Preview
         </label>
         <SqlResultTable result={result} isLoading={running} />

@@ -63,7 +63,7 @@ export default function NewTestTemplatePage() {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6 max-w-3xl">
+    <form onSubmit={handleSubmit} className="space-y-8 max-w-3xl mx-auto">
       <div className="flex items-center justify-between">
         <Button
           type="button"
@@ -80,20 +80,23 @@ export default function NewTestTemplatePage() {
       </div>
 
       <div>
-        <h1 className="text-xl font-bold text-gray-900">Create Test Template</h1>
-        <p className="text-xs text-gray-500 mt-1">
+        <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-950 tracking-tight">
+          Create Test Template
+        </h1>
+        <p className="text-xs sm:text-sm text-gray-500 font-normal mt-1">
           Configure section question counts and time limit to build a repeatable assessment template.
         </p>
       </div>
 
       {error && (
-        <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-md">
-          {error}
+        <div className="p-4 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-2xl font-semibold flex items-center gap-2">
+          <span>⚠️</span>
+          <span>{error}</span>
         </div>
       )}
 
       <Card title="General Template Details">
-        <div className="space-y-4">
+        <div className="space-y-5">
           <Input
             label="Template Name"
             value={name}
@@ -123,7 +126,7 @@ export default function NewTestTemplatePage() {
       </Card>
 
       <Card title="Section Question Distribution">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
           <Input
             label="1. MySQL Theory Questions Count"
             type="number"
@@ -165,12 +168,14 @@ export default function NewTestTemplatePage() {
           />
         </div>
 
-        <div className="mt-6 p-4 bg-[#E6FAF8] border border-[#18E6D2]/40 rounded-md flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-[#0F9688]" />
+        <div className="mt-6 p-5 bg-[#EDFAF8] border border-teal-100 rounded-2xl flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#D6F5F1] text-[#0DB3AC] flex items-center justify-center shrink-0">
+              <Sparkles className="w-5 h-5" />
+            </div>
             <div>
-              <p className="text-xs font-bold text-gray-900">Total Assessment Questions: {totalQuestions}</p>
-              <p className="text-[11px] text-gray-600">
+              <p className="text-xs sm:text-sm font-bold text-gray-900">Total Assessment Questions: {totalQuestions}</p>
+              <p className="text-[11px] sm:text-xs text-gray-500 font-medium">
                 Questions will be auto-populated from the active question bank according to section order.
               </p>
             </div>
@@ -179,4 +184,4 @@ export default function NewTestTemplatePage() {
       </Card>
     </form>
   );
-};
+}
