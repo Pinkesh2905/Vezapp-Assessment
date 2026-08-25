@@ -18,7 +18,7 @@ export const AdminHeader: React.FC = () => {
   };
 
   return (
-    <header className="h-16 bg-white border-b border-gray-200 px-6 flex items-center justify-between shrink-0">
+    <header className="no-print h-16 bg-white border-b border-gray-200 px-6 flex items-center justify-between shrink-0">
       <div className="flex items-center gap-2">
         <h1 className="text-sm font-semibold text-gray-800">HR & Interviewer Portal</h1>
       </div>

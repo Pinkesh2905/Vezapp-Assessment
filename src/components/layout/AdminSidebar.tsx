@@ -26,7 +26,7 @@ export const AdminSidebar: React.FC = () => {
   const pathname = usePathname();
 
   return (
-    <aside className="w-64 bg-white border-r border-gray-200 min-h-screen flex flex-col shrink-0">
+    <aside className="no-print w-64 bg-white border-r border-gray-200 min-h-screen flex flex-col shrink-0">
       <div className="p-4 border-b border-gray-100 flex items-center gap-3">
         {/* Logo loaded from static branding directory */}
         <img
