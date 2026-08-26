@@ -1,5 +1,5 @@
 /* =========================================================
-   ADMIN LOGIN PAGE CUSTOM DESIGN SYSTEM
+   ADMIN LOGIN PAGE CUSTOM DESIGN SYSTEM - COMPACT & NO SCROLL
 ========================================================= */
 
 .loginPage {
@@ -11,17 +11,21 @@
   --teal-light: #e5fafa;
 
   --border: #dce7ec;
-
   --white: #ffffff;
-
   --page-bg: #f9fcfd;
 
   position: relative;
   width: 100%;
+  height: 100vh;
   min-height: 100vh;
-  overflow-x: hidden;
+  max-height: 100vh;
+  height: 100dvh;
+  min-height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
+  justify-content: space-between;
   color: #081d3d;
   background:
     radial-gradient(
@@ -57,13 +61,13 @@
   z-index: 0;
 }
 
-/* Huge top-left soft circle */
+/* Top-left soft circle */
 .bgCircleTopLeft {
   position: absolute;
-  width: 620px;
-  height: 620px;
-  top: -430px;
-  left: -170px;
+  width: 480px;
+  height: 480px;
+  top: -340px;
+  left: -130px;
   border-radius: 50%;
   background:
     linear-gradient(
@@ -74,13 +78,13 @@
   filter: blur(0.5px);
 }
 
-/* Huge top-right soft circle */
+/* Top-right soft circle */
 .bgCircleTopRight {
   position: absolute;
-  width: 520px;
-  height: 520px;
-  top: -280px;
-  right: -245px;
+  width: 420px;
+  height: 420px;
+  top: -220px;
+  right: -200px;
   border-radius: 50%;
   border: 1px solid rgba(15, 194, 187, 0.07);
   background:
@@ -91,13 +95,13 @@
     );
 }
 
-/* Bottom-left large teal shape */
+/* Bottom-left teal shape */
 .bgBottomLeft {
   position: absolute;
-  width: 440px;
-  height: 440px;
-  left: -245px;
-  bottom: -315px;
+  width: 340px;
+  height: 340px;
+  left: -190px;
+  bottom: -240px;
   border-radius: 50%;
   background:
     radial-gradient(
@@ -112,21 +116,21 @@
 .bgBottomLeft::after {
   content: "";
   position: absolute;
-  width: 520px;
-  height: 520px;
-  left: -32px;
-  top: -34px;
+  width: 400px;
+  height: 400px;
+  left: -24px;
+  top: -26px;
   border-radius: 50%;
   border: 1px solid rgba(16, 203, 195, 0.10);
 }
 
-/* Very subtle top-left diagonal wash */
+/* Subtle top-left diagonal wash */
 .bgDiagonal {
   position: absolute;
   top: 0;
   left: 0;
-  width: 620px;
-  height: 280px;
+  width: 480px;
+  height: 220px;
   background:
     linear-gradient(
       135deg,
@@ -141,17 +145,14 @@
   );
 }
 
-/* =========================================================
-   VEZAPP WATERMARK
-========================================================= */
-
+/* Vezapp watermark */
 .watermark {
   position: absolute;
-  left: -60px;
-  top: 220px;
-  width: 355px;
-  height: 355px;
-  opacity: 0.075;
+  left: -50px;
+  top: 180px;
+  width: 270px;
+  height: 270px;
+  opacity: 0.065;
 }
 
 .watermark svg {
@@ -160,32 +161,29 @@
   display: block;
 }
 
-/* =========================================================
-   DOT PATTERN
-========================================================= */
-
+/* Dot patterns */
 .dotPattern {
   position: absolute;
-  width: 120px;
-  height: 120px;
-  top: 98px;
-  right: 72px;
+  width: 100px;
+  height: 100px;
+  top: 70px;
+  right: 50px;
   background-image:
     radial-gradient(
       circle,
       rgba(13, 195, 190, 0.62) 2px,
       transparent 2.5px
     );
-  background-size: 23px 23px;
-  opacity: 0.72;
+  background-size: 20px 20px;
+  opacity: 0.65;
 }
 
 .dotPatternBottom {
   top: auto;
   right: auto;
-  left: 40px;
-  bottom: 70px;
-  opacity: 0.56;
+  left: 30px;
+  bottom: 45px;
+  opacity: 0.5;
 }
 
 /* =========================================================
@@ -195,7 +193,8 @@
 .topBar {
   position: relative;
   z-index: 5;
-  padding: 48px clamp(28px, 5vw, 72px) 0;
+  padding: 18px clamp(20px, 3.5vw, 50px) 0;
+  flex-shrink: 0;
 }
 
 .logo {
@@ -213,26 +212,27 @@
 }
 
 .logoImage {
-  height: 48px;
+  height: 38px;
   width: auto;
   object-fit: contain;
   display: block;
 }
 
 /* =========================================================
-   MAIN CONTENT
+   MAIN CONTENT - COMPACT & CENTERED
 ========================================================= */
 
 .content {
   position: relative;
   z-index: 3;
-  width: min(1220px, calc(100% - 80px));
-  margin: 70px auto 0;
+  width: min(1080px, calc(100% - 60px));
+  margin: auto;
   flex: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
   align-items: center;
-  column-gap: clamp(65px, 8vw, 125px);
+  column-gap: clamp(40px, 6vw, 85px);
+  max-height: calc(100vh - 120px);
 }
 
 /* =========================================================
@@ -240,17 +240,17 @@
 ========================================================= */
 
 .leftPanel {
-  padding-bottom: 65px;
+  padding: 0;
 }
 
 .leftContent {
-  max-width: 600px;
+  max-width: 480px;
 }
 
 .mainTitle {
-  font-size: clamp(3rem, 5vw, 4.55rem);
-  line-height: 1.04;
-  letter-spacing: -0.055em;
+  font-size: clamp(2rem, 3.2vw, 2.9rem);
+  line-height: 1.06;
+  letter-spacing: -0.045em;
   font-weight: 830;
   color: var(--navy);
 }
@@ -260,46 +260,46 @@
 }
 
 .titleLine {
-  width: 73px;
-  height: 4px;
-  margin-top: 30px;
+  width: 56px;
+  height: 3.5px;
+  margin-top: 16px;
   border-radius: 10px;
   background: var(--teal);
 }
 
 .portalLabel {
-  margin-top: 30px;
-  font-size: clamp(1.2rem, 2vw, 1.55rem);
-  line-height: 1.4;
+  margin-top: 16px;
+  font-size: clamp(1rem, 1.4vw, 1.25rem);
+  line-height: 1.35;
   color: #61738f;
-  font-weight: 500;
+  font-weight: 550;
 }
 
 .description {
-  max-width: 570px;
-  margin-top: 19px;
-  font-size: 17px;
-  line-height: 1.75;
+  max-width: 440px;
+  margin-top: 10px;
+  font-size: 14px;
+  line-height: 1.6;
   color: #334b6b;
 }
 
 /* =========================================================
-   RIGHT PANEL
+   RIGHT PANEL (LOGIN FORM)
 ========================================================= */
 
 .rightPanel {
   position: relative;
   width: 100%;
-  padding: 28px 0 45px clamp(0px, 1vw, 15px);
+  padding: 0 0 0 clamp(0px, 1vw, 10px);
 }
 
 .rightPanel::before {
   content: "";
   position: absolute;
-  left: -60px;
-  top: -35px;
+  left: -40px;
+  top: -20px;
   width: 1px;
-  height: calc(100% + 70px);
+  height: calc(100% + 40px);
   background:
     linear-gradient(
       to bottom,
@@ -311,7 +311,7 @@
 }
 
 .loginContent {
-  max-width: 580px;
+  max-width: 440px;
   margin-left: auto;
 }
 
@@ -322,13 +322,13 @@
 .welcome {
   display: flex;
   align-items: center;
-  gap: 15px;
-  margin-bottom: 34px;
+  gap: 12px;
+  margin-bottom: 18px;
 }
 
 .welcomeIcon {
-  width: 42px;
-  height: 42px;
+  width: 34px;
+  height: 34px;
   flex-shrink: 0;
   color: var(--teal-dark);
 }
@@ -339,32 +339,32 @@
 }
 
 .welcomeTitle {
-  font-size: clamp(1.55rem, 2.4vw, 2rem);
+  font-size: clamp(1.25rem, 1.8vw, 1.55rem);
   line-height: 1.2;
   font-weight: 800;
   color: var(--navy);
 }
 
 .welcomeSubtitle {
-  margin-top: 9px;
-  font-size: 16px;
-  line-height: 1.5;
+  margin-top: 3px;
+  font-size: 13px;
+  line-height: 1.4;
   color: #697b95;
 }
 
 /* =========================================================
-   FORM
+   FORM - COMPACT SIZING
 ========================================================= */
 
 .formGroup {
-  margin-bottom: 26px;
+  margin-bottom: 13px;
 }
 
 .formLabel {
   display: block;
-  margin-bottom: 10px;
-  font-size: 15px;
-  font-weight: 750;
+  margin-bottom: 5px;
+  font-size: 13px;
+  font-weight: 700;
   color: var(--navy);
 }
 
@@ -375,10 +375,10 @@
 
 .inputIcon {
   position: absolute;
-  left: 17px;
+  left: 13px;
   top: 50%;
-  width: 24px;
-  height: 24px;
+  width: 18px;
+  height: 18px;
   transform: translateY(-50%);
   color: var(--teal-dark);
   pointer-events: none;
@@ -394,13 +394,13 @@
 
 .formInput {
   width: 100%;
-  height: 63px;
-  padding: 0 55px 0 59px;
-  border-radius: 12px;
+  height: 46px;
+  padding: 0 44px 0 42px;
+  border-radius: 10px;
   border: 1.5px solid #cedce5;
-  background: rgba(255, 255, 255, 0.82);
+  background: rgba(255, 255, 255, 0.9);
   color: var(--navy);
-  font-size: 16px;
+  font-size: 14px;
   outline: none;
   transition:
     border-color 0.2s ease,
@@ -409,7 +409,8 @@
 }
 
 .formInput::placeholder {
-  color: #7c8da4;
+  color: #8c9cb1;
+  font-size: 13.5px;
 }
 
 .formInput:hover {
@@ -420,7 +421,7 @@
 .formInput:focus {
   border-color: var(--teal);
   background: #ffffff;
-  box-shadow: 0 0 0 4px rgba(18, 201, 192, 0.09);
+  box-shadow: 0 0 0 3.5px rgba(18, 201, 192, 0.12);
 }
 
 .formInputError {
@@ -428,7 +429,7 @@
 }
 
 .formInputError:focus {
-  box-shadow: 0 0 0 4px rgba(244, 63, 94, 0.12) !important;
+  box-shadow: 0 0 0 3.5px rgba(244, 63, 94, 0.12) !important;
 }
 
 /* =========================================================
@@ -437,11 +438,11 @@
 
 .passwordToggle {
   position: absolute;
-  right: 17px;
+  right: 12px;
   top: 50%;
   transform: translateY(-50%);
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
   display: grid;
   place-items: center;
   border: none;
@@ -457,8 +458,8 @@
 }
 
 .passwordToggle svg {
-  width: 21px;
-  height: 21px;
+  width: 18px;
+  height: 18px;
 }
 
 /* =========================================================
@@ -467,10 +468,10 @@
 
 .loginBtn {
   width: 100%;
-  height: 62px;
-  margin-top: 5px;
+  height: 46px;
+  margin-top: 4px;
   border: none;
-  border-radius: 12px;
+  border-radius: 10px;
   background:
     linear-gradient(
       135deg,
@@ -478,13 +479,13 @@
       #0db4af 100%
     );
   color: #ffffff;
-  font-size: 17px;
-  font-weight: 760;
+  font-size: 14.5px;
+  font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 15px;
-  box-shadow: 0 11px 25px rgba(13, 181, 175, 0.20);
+  gap: 10px;
+  box-shadow: 0 8px 20px rgba(13, 181, 175, 0.20);
   transition:
     transform 0.2s ease,
     box-shadow 0.2s ease,
@@ -493,8 +494,8 @@
 }
 
 .loginBtn:hover:not(:disabled) {
-  transform: translateY(-2px);
-  box-shadow: 0 15px 30px rgba(13, 181, 175, 0.27);
+  transform: translateY(-1.5px);
+  box-shadow: 0 12px 24px rgba(13, 181, 175, 0.26);
   filter: brightness(1.025);
 }
 
@@ -508,176 +509,245 @@
 }
 
 .loginBtn svg {
-  width: 22px;
-  height: 22px;
+  width: 18px;
+  height: 18px;
 }
 
 /* Error Banner */
 .errorBanner {
-  margin-bottom: 22px;
-  padding: 14px 18px;
+  margin-bottom: 12px;
+  padding: 8px 12px;
   background: #fff1f2;
   border: 1px solid #fecdd3;
-  border-radius: 10px;
+  border-radius: 8px;
   color: #be123c;
-  font-size: 14px;
+  font-size: 12.5px;
   font-weight: 600;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 /* Demo Credentials Hint */
 .demoHint {
-  margin-top: 20px;
+  margin-top: 11px;
   text-align: center;
-  font-size: 12px;
-  color: #8396ad;
+  font-size: 11.5px;
+  color: #7b8ea5;
 }
 
 .demoCode {
   background: rgba(18, 201, 192, 0.10);
   color: var(--teal-dark);
-  padding: 2px 6px;
-  border-radius: 5px;
+  padding: 2px 5px;
+  border-radius: 4px;
   font-family: ui-monospace, SFMono-Regular, monospace;
   font-weight: 600;
 }
 
 /* =========================================================
-   FOOTER
+   FOOTER - COMPACT & FIXED AT BOTTOM
 ========================================================= */
 
 .footer {
   position: relative;
   z-index: 4;
-  width: min(1220px, calc(100% - 80px));
-  margin: 60px auto 18px;
-  padding-top: 19px;
-  border-top: 1px solid rgba(24, 194, 189, 0.28);
+  width: min(1080px, calc(100% - 60px));
+  margin: 0 auto 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(24, 194, 189, 0.22);
   text-align: center;
   color: #697b94;
-  font-size: 13px;
+  font-size: 11.5px;
+  flex-shrink: 0;
 }
 
 .footerMain {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 13px;
-  line-height: 1.5;
+  gap: 10px;
+  line-height: 1.4;
 }
 
 .footerDot {
   color: var(--teal-dark);
-  font-size: 16px;
+  font-size: 14px;
 }
 
 .footerShield {
-  width: 17px;
-  height: 17px;
+  width: 15px;
+  height: 15px;
   color: var(--teal-dark);
 }
 
 .copyright {
-  margin-top: 7px;
+  margin-top: 4px;
+  font-size: 11px;
+}
+
+/* =========================================================
+   RESPONSIVE: LAPTOP SHORT HEIGHT (600px - 750px)
+========================================================= */
+
+@media (max-height: 750px) and (min-width: 761px) {
+  .topBar {
+    padding-top: 12px;
+  }
+  
+  .logoImage {
+    height: 32px;
+  }
+
+  .content {
+    max-height: calc(100vh - 90px);
+  }
+
+  .mainTitle {
+    font-size: 2.2rem;
+  }
+
+  .titleLine {
+    margin-top: 10px;
+  }
+
+  .portalLabel {
+    margin-top: 10px;
+    font-size: 1rem;
+  }
+
+  .description {
+    margin-top: 6px;
+    font-size: 13px;
+  }
+
+  .welcome {
+    margin-bottom: 12px;
+  }
+
+  .welcomeTitle {
+    font-size: 1.3rem;
+  }
+
+  .formGroup {
+    margin-bottom: 10px;
+  }
+
+  .formInput,
+  .loginBtn {
+    height: 42px;
+  }
+
+  .footer {
+    margin-bottom: 8px;
+    padding-top: 6px;
+  }
 }
 
 /* =========================================================
    RESPONSIVE: TABLET
 ========================================================= */
 
-@media (max-width: 1000px) {
-  .topBar {
-    padding: 35px 40px 0;
-  }
-
+@media (max-width: 1000px) and (min-width: 761px) {
   .content {
-    width: calc(100% - 70px);
-    margin-top: 55px;
-    column-gap: 60px;
+    width: calc(100% - 50px);
+    column-gap: 35px;
   }
 
   .mainTitle {
-    font-size: clamp(2.7rem, 5.3vw, 4rem);
+    font-size: clamp(1.8rem, 2.8vw, 2.4rem);
   }
 
   .description {
-    font-size: 15px;
+    font-size: 13px;
   }
 
   .rightPanel::before {
-    left: -30px;
+    left: -20px;
   }
 
   .footer {
-    width: calc(100% - 70px);
-  }
-
-  .dotPattern {
-    right: 35px;
+    width: calc(100% - 50px);
   }
 }
 
 /* =========================================================
-   RESPONSIVE: MOBILE
+   RESPONSIVE: MOBILE (NO SCROLLING REQUIRED)
 ========================================================= */
 
 @media (max-width: 760px) {
   .loginPage {
-    min-height: 100svh;
-    overflow-x: hidden;
-    overflow-y: auto;
+    height: 100dvh;
+    min-height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
   }
 
   /* Logo */
   .topBar {
-    padding: 26px 22px 0;
+    padding: 12px 16px 0;
   }
 
   .logoImage {
-    height: 38px;
+    height: 28px;
   }
 
   /* Main */
   .content {
-    width: calc(100% - 44px);
-    margin: 40px auto 0;
+    width: calc(100% - 32px);
+    margin: auto;
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 48px;
+    gap: 12px;
+    max-height: calc(100dvh - 90px);
   }
 
-  /* Left */
+  /* Left Panel on Mobile */
   .leftPanel {
     padding-bottom: 0;
+    text-align: center;
+  }
+
+  .leftContent {
+    max-width: 100%;
+    margin: 0 auto;
   }
 
   .mainTitle {
-    font-size: clamp(2.5rem, 10vw, 3.35rem);
-    line-height: 1.02;
+    font-size: clamp(1.35rem, 6vw, 1.65rem);
+    line-height: 1.1;
+  }
+
+  .mainTitle br {
+    display: none;
+  }
+
+  .mainTitle span {
+    margin: 0 4px;
   }
 
   .titleLine {
-    margin-top: 22px;
+    margin: 6px auto 0;
+    width: 36px;
+    height: 2.5px;
   }
 
   .portalLabel {
-    margin-top: 22px;
-    font-size: 18px;
+    margin-top: 5px;
+    font-size: 12px;
   }
 
   .description {
-    margin-top: 13px;
-    font-size: 14px;
-    line-height: 1.65;
-    max-width: 500px;
+    display: none; /* Hide lengthy text on mobile so form fits perfectly without scrolling */
   }
 
-  /* Right */
+  /* Right Panel on Mobile */
   .rightPanel {
-    padding: 0 0 35px;
+    padding: 0;
   }
 
   .rightPanel::before {
@@ -685,157 +755,187 @@
   }
 
   .loginContent {
-    max-width: none;
+    max-width: 100%;
+    margin: 0 auto;
   }
 
   .welcome {
-    margin-bottom: 28px;
+    margin-bottom: 12px;
+    gap: 8px;
+    justify-content: center;
+  }
+
+  .welcomeIcon {
+    width: 26px;
+    height: 26px;
   }
 
   .welcomeTitle {
-    font-size: 25px;
+    font-size: 16px;
   }
 
   .welcomeSubtitle {
-    font-size: 14px;
+    font-size: 11.5px;
+    margin-top: 1px;
   }
 
   .formGroup {
-    margin-bottom: 21px;
+    margin-bottom: 9px;
   }
 
   .formLabel {
-    margin-bottom: 8px;
+    margin-bottom: 3px;
+    font-size: 11.5px;
   }
 
   .formInput {
-    height: 58px;
+    height: 40px;
+    font-size: 13px;
+    padding: 0 38px 0 36px;
+    border-radius: 8px;
+  }
+
+  .inputIcon {
+    left: 11px;
+    width: 16px;
+    height: 16px;
+  }
+
+  .passwordToggle {
+    right: 10px;
+    width: 20px;
+    height: 20px;
+  }
+
+  .passwordToggle svg {
+    width: 16px;
+    height: 16px;
   }
 
   .loginBtn {
-    height: 58px;
+    height: 40px;
+    font-size: 13.5px;
+    border-radius: 8px;
+    margin-top: 4px;
+    gap: 8px;
   }
 
-  /* Footer */
+  .loginBtn svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .errorBanner {
+    margin-bottom: 8px;
+    padding: 6px 10px;
+    font-size: 11.5px;
+  }
+
+  .demoHint {
+    margin-top: 8px;
+    font-size: 10.5px;
+  }
+
+  /* Footer on Mobile */
   .footer {
-    width: calc(100% - 44px);
-    margin-top: auto;
-    font-size: 11px;
-    padding-top: 15px;
+    width: calc(100% - 32px);
+    margin: 0 auto 6px;
+    font-size: 9.5px;
+    padding-top: 5px;
   }
 
   .footerMain {
     flex-wrap: wrap;
-    gap: 7px 10px;
+    gap: 4px 8px;
+  }
+
+  .footerShield {
+    width: 12px;
+    height: 12px;
   }
 
   .copyright {
-    margin-top: 6px;
+    margin-top: 2px;
+    font-size: 9px;
   }
 
-  /* Background */
+  /* Background on Mobile */
   .watermark {
-    left: -100px;
-    top: 205px;
-    width: 250px;
-    height: 250px;
-    opacity: 0.055;
+    left: -70px;
+    top: 140px;
+    width: 180px;
+    height: 180px;
+    opacity: 0.04;
   }
 
   .dotPattern {
-    width: 88px;
-    height: 88px;
-    top: 105px;
-    right: 20px;
-    background-size: 18px 18px;
+    width: 60px;
+    height: 60px;
+    top: 60px;
+    right: 15px;
+    background-size: 15px 15px;
   }
 
   .dotPatternBottom {
-    left: 15px;
-    bottom: 95px;
+    left: 10px;
+    bottom: 50px;
   }
 
   .bgCircleTopLeft {
-    width: 390px;
-    height: 390px;
-    top: -290px;
-    left: -145px;
+    width: 280px;
+    height: 280px;
+    top: -200px;
+    left: -100px;
   }
 
   .bgCircleTopRight {
-    width: 320px;
-    height: 320px;
-    top: -205px;
-    right: -190px;
+    width: 240px;
+    height: 240px;
+    top: -150px;
+    right: -140px;
   }
 
   .bgBottomLeft {
-    width: 330px;
-    height: 330px;
-    left: -205px;
-    bottom: -250px;
+    width: 240px;
+    height: 240px;
+    left: -140px;
+    bottom: -180px;
   }
 }
 
 /* =========================================================
-   RESPONSIVE: SMALL PHONES
+   RESPONSIVE: EXTRA SMALL PHONES (< 380px)
 ========================================================= */
 
-@media (max-width: 430px) {
+@media (max-width: 380px) {
   .topBar {
-    padding: 22px 18px 0;
+    padding: 8px 12px 0;
   }
 
   .logoImage {
-    height: 34px;
+    height: 24px;
   }
 
   .content {
-    width: calc(100% - 36px);
-    margin-top: 36px;
+    gap: 8px;
   }
 
   .mainTitle {
-    font-size: 2.35rem;
+    font-size: 1.25rem;
   }
 
   .portalLabel {
-    font-size: 16px;
+    display: none;
   }
 
-  .description {
-    font-size: 13.5px;
+  .formGroup {
+    margin-bottom: 7px;
   }
 
-  .welcome {
-    gap: 11px;
-  }
-
-  .welcomeIcon {
-    width: 37px;
-    height: 37px;
-  }
-
-  .welcomeTitle {
-    font-size: 21px;
-  }
-
-  .welcomeSubtitle {
-    font-size: 13px;
-  }
-
-  .formInput {
-    height: 56px;
-    padding-left: 53px;
-  }
-
+  .formInput,
   .loginBtn {
-    height: 56px;
-    font-size: 15px;
-  }
-
-  .footer {
-    width: calc(100% - 36px);
+    height: 38px;
+    font-size: 12.5px;
   }
 }
 
@@ -851,4 +951,3 @@
     transition: none !important;
   }
 }
-
