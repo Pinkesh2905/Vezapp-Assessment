@@ -12,6 +12,7 @@ import { ExcelGrid } from '@/components/test/ExcelGrid';
 import { FormulaInput } from '@/components/test/FormulaInput';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
+import { BrandBackground } from '@/components/ui/BrandBackground';
 import { 
   ChevronLeft, 
   ChevronRight, 
@@ -350,7 +351,9 @@ export default function TakeTestPage({
   };
 
   return (
-    <div className="h-screen w-screen overflow-hidden flex flex-col bg-[#F8FBFC] select-none relative">
+    <div className="h-screen w-screen overflow-hidden flex flex-col select-none relative">
+      <BrandBackground showWatermark={true} />
+
       {/* 1. Header (Fixed Height, Shrink 0) */}
       <div className="shrink-0 z-40">
         <TestHeader

@@ -28,7 +28,7 @@ export const AdminSidebar: React.FC = () => {
   const pathname = usePathname();
 
   return (
-    <aside className="no-print w-64 bg-white border-r border-gray-100 min-h-screen flex flex-col justify-between shrink-0 selection:bg-[#18E6D2]/30">
+    <aside className="no-print w-64 bg-white/85 backdrop-blur-md border-r border-teal-100/70 min-h-screen flex flex-col justify-between shrink-0 selection:bg-[#18E6D2]/30 relative z-20">
       {/* Top Branding Section */}
       <div>
         <div className="p-5 pb-4 flex flex-col items-start gap-1">

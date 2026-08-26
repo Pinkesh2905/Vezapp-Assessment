@@ -17,7 +17,7 @@ export const AdminHeader: React.FC = () => {
   };
 
   return (
-    <header className="no-print h-[72px] bg-white border-b border-gray-100 px-6 sm:px-8 flex items-center justify-between shrink-0">
+    <header className="no-print h-[72px] bg-white/85 backdrop-blur-md border-b border-teal-100/70 px-6 sm:px-8 flex items-center justify-between shrink-0 relative z-20">
       {/* Portal Title */}
       <div className="flex items-center gap-3">
         <h1 className="text-sm sm:text-base font-bold text-gray-900 tracking-tight">

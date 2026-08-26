@@ -14,20 +14,20 @@
   color: #091f41;
   background:
     radial-gradient(
-      circle at 12% 42%,
-      rgba(16, 199, 192, 0.035),
-      transparent 25%
+      circle at 4% 12%,
+      rgba(17, 200, 194, 0.08),
+      transparent 23%
     ),
     radial-gradient(
-      circle at 85% 20%,
-      rgba(84, 175, 255, 0.035),
-      transparent 24%
+      circle at 98% 5%,
+      rgba(17, 200, 194, 0.10),
+      transparent 20%
     ),
     linear-gradient(
       145deg,
       #f9fcfd 0%,
-      #ffffff 45%,
-      #f7fbfc 100%
+      #ffffff 43%,
+      #f4fbfc 100%
     );
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;

@@ -33,20 +33,25 @@
   overflow-x: hidden;
   background:
     radial-gradient(
-      circle at 10% 16%,
-      rgba(22, 200, 192, 0.06),
-      transparent 26%
+      circle at 4% 12%,
+      rgba(17, 200, 194, 0.08),
+      transparent 23%
     ),
     radial-gradient(
-      circle at 92% 33%,
-      rgba(67, 135, 255, 0.05),
-      transparent 24%
+      circle at 98% 5%,
+      rgba(17, 200, 194, 0.10),
+      transparent 20%
+    ),
+    radial-gradient(
+      circle at 80% 85%,
+      rgba(17, 200, 194, 0.06),
+      transparent 25%
     ),
     linear-gradient(
-      180deg,
-      #ffffff 0%,
-      #f7fbfc 72%,
-      #effafa 100%
+      145deg,
+      #f9fcfd 0%,
+      #ffffff 43%,
+      #f4fbfc 100%
     );
   color: var(--navy);
   display: flex;
