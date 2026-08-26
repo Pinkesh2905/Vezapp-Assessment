@@ -47,12 +47,12 @@ export const Modal: React.FC<ModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/40 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 transition-all duration-200">
       <div 
-        className={`bg-white rounded-3xl shadow-[0_20px_50px_rgba(13,35,63,0.18)] border border-gray-100/90 w-full ${maxWidthClasses[maxWidth]} overflow-hidden animate-in fade-in zoom-in-95 duration-150`}
+        className={`bg-white rounded-3xl shadow-[0_20px_50px_rgba(13,35,63,0.18)] border border-gray-100/90 w-full ${maxWidthClasses[maxWidth]} overflow-visible relative animate-in fade-in zoom-in-95 duration-150`}
         role="dialog"
         aria-modal="true"
       >
         {/* Modal Header */}
-        <div className="px-6 py-5 border-b border-gray-100 flex items-center justify-between">
+        <div className="px-6 py-5 border-b border-gray-100 flex items-center justify-between rounded-t-3xl">
           <h3 className="text-base sm:text-lg font-bold text-gray-950 tracking-tight">{title}</h3>
           <button
             onClick={onClose}

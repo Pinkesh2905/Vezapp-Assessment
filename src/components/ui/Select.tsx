@@ -104,7 +104,7 @@ export const Select: React.FC<SelectProps> = ({
       {/* Floating Modern Dropdown Menu */}
       {isOpen && (
         <div
-          className="absolute z-50 left-0 right-0 mt-2 p-1.5 bg-white/95 backdrop-blur-md border border-teal-100 rounded-2xl shadow-[0_12px_36px_rgba(13,35,63,0.14)] max-h-60 overflow-y-auto animate-in fade-in zoom-in-95 duration-150 space-y-1"
+          className="absolute z-50 left-0 right-0 mt-2 p-1.5 bg-white border border-gray-200 rounded-2xl shadow-[0_16px_40px_rgba(13,35,63,0.18)] max-h-60 overflow-y-auto overscroll-contain space-y-1 animate-in fade-in zoom-in-95 duration-150"
           role="listbox"
         >
           {options.length === 0 ? (
@@ -117,18 +117,19 @@ export const Select: React.FC<SelectProps> = ({
                 <button
                   key={opt.value}
                   type="button"
+                  title={opt.label}
                   onClick={() => handleSelect(opt.value)}
                   className={clsx(
-                    'w-full px-3.5 py-2.5 text-xs sm:text-sm font-medium rounded-xl text-left transition-all flex items-center justify-between group cursor-pointer border border-transparent',
+                    'w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl text-left transition-colors flex items-center justify-between group cursor-pointer border',
                     isSelected
-                      ? 'bg-[#E7FAF7] text-[#089C9A] font-bold shadow-[0_0_12px_rgba(18,201,192,0.2)] border-teal-200'
-                      : 'text-gray-700 hover:bg-[#F0FAF8] hover:text-[#089C9A] hover:shadow-[0_0_14px_rgba(18,201,192,0.25)] hover:border-teal-100 active:scale-[0.99]'
+                      ? 'bg-teal-50 text-[#089C9A] font-semibold border-teal-200/80'
+                      : 'text-gray-700 bg-transparent border-transparent font-medium hover:bg-gray-100/80 hover:text-gray-900'
                   )}
                   role="option"
                   aria-selected={isSelected}
                 >
-                  <span className="truncate">{opt.label}</span>
-                  {isSelected && <Check className="w-4 h-4 text-[#089C9A] shrink-0 ml-2" />}
+                  <span className="truncate pr-2">{opt.label}</span>
+                  {isSelected && <Check className="w-4 h-4 text-[#089C9A] shrink-0 ml-auto" />}
                 </button>
               );
             })
