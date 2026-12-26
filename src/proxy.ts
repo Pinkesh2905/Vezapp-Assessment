@@ -18,6 +18,12 @@ export function proxy(request: NextRequest) {
 
   // --- If visiting /admin/login while already authenticated, redirect to /admin ---
   if (pathname === '/admin/login') {
+    // Signed correctly, but made with an old password (see requireAdminPage)
+    if (request.nextUrl.searchParams.has('ended')) {
+      const response = NextResponse.next();
+      response.cookies.delete(ADMIN_COOKIE_NAME);
+      return response;
+    }
     if (isValidSession) {
       return NextResponse.redirect(new URL('/admin', request.url));
     }

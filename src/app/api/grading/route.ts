@@ -1,8 +1,12 @@
 import { NextResponse } from 'next/server';
+import { requireAdmin } from '@/lib/admin-guard';
 import { db } from '@/lib/db';
 import { finalizeOverdueSessions } from '@/lib/test-session';
 
 export async function GET() {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     await finalizeOverdueSessions();
     const pendingResponses = await db.candidateResponse.findMany({
@@ -35,6 +39,9 @@ export async function GET() {
 }
 
 export async function PUT(request: Request) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const { responseId, manualScore, manualNotes } = await request.json();
 

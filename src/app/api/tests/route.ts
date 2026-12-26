@@ -1,9 +1,13 @@
 import { NextResponse } from 'next/server';
+import { requireAdmin } from '@/lib/admin-guard';
 import { db } from '@/lib/db';
 import { CATEGORIES } from '@/config/categories';
 import { pickFromBank, type DifficultyMix } from '@/lib/test-builder';
 
 export async function GET() {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const [templates, bankRows] = await Promise.all([
       db.testTemplate.findMany({
@@ -43,6 +47,9 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const body = await request.json();
     const name = String(body.name || '').trim();

@@ -1,9 +1,13 @@
 import { NextResponse } from 'next/server';
+import { requireAdmin } from '@/lib/admin-guard';
 import { db } from '@/lib/db';
 import { getPerformance, minutesTaken } from '@/lib/performance';
 import { finalizeOverdueSessions } from '@/lib/test-session';
 
 export async function GET() {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     await finalizeOverdueSessions();
     const [sessions, templates] = await Promise.all([

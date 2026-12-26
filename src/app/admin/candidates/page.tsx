@@ -10,6 +10,7 @@ import { Modal } from '@/components/ui/Modal';
 import { Select } from '@/components/ui/Select';
 import { Empty, ErrorNote, Loading, PageHeader } from '@/components/ui/States';
 import { buildInvite } from '@/lib/invite';
+import { adminFetch } from '@/lib/admin-fetch';
 
 interface Session {
   id: string;
@@ -73,7 +74,7 @@ export default function CandidatesPage() {
 
   const load = useCallback(async () => {
     try {
-      const [people, tests] = await Promise.all([fetch('/api/candidates').then((r) => r.json()), fetch('/api/tests').then((r) => r.json())]);
+      const [people, tests] = await Promise.all([adminFetch('/api/candidates').then((r) => r.json()), adminFetch('/api/tests').then((r) => r.json())]);
       if (!people.success || !tests.success) throw new Error();
       setError('');
       setSessions(people.sessions);
@@ -94,7 +95,7 @@ export default function CandidatesPage() {
   const sendInvite = async (s: Session) => {
     setMail((m) => ({ ...m, [s.id]: { status: 'sending' } }));
     try {
-      const data = await fetch(`/api/candidates/${s.id}/invite`, { method: 'POST' }).then((r) => r.json());
+      const data = await adminFetch(`/api/candidates/${s.id}/invite`, { method: 'POST' }).then((r) => r.json());
       setMail((m) => ({ ...m, [s.id]: data.success ? { status: 'sent' } : { status: 'failed', error: data.error } }));
     } catch {
       setMail((m) => ({ ...m, [s.id]: { status: 'failed', error: 'The mail was not sent. Check your internet and try again.' } }));
@@ -106,7 +107,7 @@ export default function CandidatesPage() {
     setCreating(true);
     setFormError('');
     try {
-      const res = await fetch('/api/candidates', {
+      const res = await adminFetch('/api/candidates', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ candidateName: form.name, candidateEmail: form.email, roleAppliedFor: form.role, testTemplateId: form.test }),
@@ -130,7 +131,7 @@ export default function CandidatesPage() {
     setDeleteBusy(true);
     setDeleteError('');
     try {
-      const data = await fetch(`/api/candidates/${deleting.id}`, { method: 'DELETE' }).then((r) => r.json());
+      const data = await adminFetch(`/api/candidates/${deleting.id}`, { method: 'DELETE' }).then((r) => r.json());
       if (!data.success) throw new Error();
       setSessions((prev) => prev?.filter((s) => s.id !== deleting.id) ?? null);
       setDeleting(null);

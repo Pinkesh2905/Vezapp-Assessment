@@ -13,6 +13,7 @@ import { SampleGridEditor } from './SampleGridEditor';
 import { FormulaPatternList } from './FormulaPatternList';
 import { CATEGORIES } from '@/config/categories';
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
+import { adminFetch } from '@/lib/admin-fetch';
 
 interface QuestionFormProps {
   initialData?: any;
@@ -111,7 +112,7 @@ export const QuestionForm: React.FC<QuestionFormProps> = ({
       const url = isEdit ? `/api/questions/${initialData.id}` : '/api/questions';
       const method = isEdit ? 'PUT' : 'POST';
 
-      const res = await fetch(url, {
+      const res = await adminFetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),

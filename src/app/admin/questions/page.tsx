@@ -9,6 +9,7 @@ import { Modal } from '@/components/ui/Modal';
 import { Select } from '@/components/ui/Select';
 import { Empty, ErrorNote, Loading, PageHeader } from '@/components/ui/States';
 import { CATEGORIES, getCategory } from '@/config/categories';
+import { adminFetch } from '@/lib/admin-fetch';
 
 const TYPES: Record<string, string> = { mcq: 'Choice', short_answer: 'Written', sql_query: 'SQL query', formula: 'Formula' };
 const PAGE = 40;
@@ -26,7 +27,7 @@ export default function QuestionsPage() {
 
   const load = useCallback(async () => {
     try {
-      const data = await fetch('/api/questions').then((r) => r.json());
+      const data = await adminFetch('/api/questions').then((r) => r.json());
       if (!data.success) throw new Error();
       setError('');
       setQuestions(data.questions);
@@ -44,7 +45,7 @@ export default function QuestionsPage() {
     setBusy(true);
     setDeleteError('');
     try {
-      const data = await fetch(`/api/questions/${deleting.id}`, { method: 'DELETE' }).then((r) => r.json());
+      const data = await adminFetch(`/api/questions/${deleting.id}`, { method: 'DELETE' }).then((r) => r.json());
       if (!data.success) {
         setDeleteError(data.error || 'This question was not deleted.');
         return;

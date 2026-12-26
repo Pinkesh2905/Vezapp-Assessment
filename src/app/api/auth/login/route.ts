@@ -32,7 +32,7 @@ export async function POST(request: Request) {
       );
     }
 
-    await setAdminSession(admin.username);
+    await setAdminSession(admin);
 
     return NextResponse.json({ success: true, message: 'Login successful' });
   } catch (error: any) {

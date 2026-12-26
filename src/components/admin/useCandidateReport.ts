@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { getPerformance, minutesTaken, outcomeOf } from '@/lib/performance';
+import { adminFetch } from '@/lib/admin-fetch';
 
 /** One candidate with questions, answers and the calculated performance */
 export function useCandidateReport(id: string) {
@@ -10,7 +11,7 @@ export function useCandidateReport(id: string) {
 
   const load = useCallback(async () => {
     try {
-      const json = await fetch(`/api/candidates/${id}`).then((r) => r.json());
+      const json = await adminFetch(`/api/candidates/${id}`).then((r) => r.json());
       if (!json.success) throw new Error(json.error);
       setError('');
       setData(json);

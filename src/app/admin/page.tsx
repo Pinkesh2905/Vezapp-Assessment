@@ -1,6 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { ChevronRight, ClipboardCheck, Link2, Plus, Timer } from 'lucide-react';
+import { requireAdminPage } from '@/lib/admin-guard';
 import { db } from '@/lib/db';
 import { finalizeOverdueSessions } from '@/lib/test-session';
 import { getPerformance } from '@/lib/performance';
@@ -13,6 +14,7 @@ import { Empty } from '@/components/ui/States';
 export const dynamic = 'force-dynamic';
 
 export default async function AdminHomePage() {
+  await requireAdminPage();
   await finalizeOverdueSessions();
   const [questions, tests, toGrade, taking, waiting, latest] = await Promise.all([
     db.question.count(),

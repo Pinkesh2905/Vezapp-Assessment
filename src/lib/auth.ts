@@ -22,54 +22,29 @@ function getSessionSecret(): string {
   return 'vezapp-local-development-only-secret';
 }
 
-/**
- * Create an HMAC-SHA256 signed session token.
- * Format: `username:expiryTimestamp:signature`
- */
-function createSessionToken(username: string): string {
-  const secret = getSessionSecret();
-  const expiry = Math.floor(Date.now() / 1000) + SESSION_MAX_AGE;
-  const payload = `${username}:${expiry}`;
-  const signature = crypto
-    .createHmac('sha256', secret)
-    .update(payload)
-    .digest('hex');
-  return `${payload}:${signature}`;
+const sign = (text: string) => crypto.createHmac('sha256', getSessionSecret()).update(text).digest('hex');
+
+/** Changes with the password, so a login made with an old password stops working. */
+export const passwordStamp = (passwordHash: string) => sign(`password:${passwordHash}`).slice(0, 32);
+
+export const sameText = (a: string, b: string) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+
+export interface AdminSession {
+  username: string;
+  stamp: string;
 }
 
 /**
- * Verify an HMAC-SHA256 signed session token.
- * Returns the username if valid, null otherwise.
+ * Token format: `username:expiry:password stamp:signature`.
+ * This checks signature and expiry only. Routes that give out data use requireAdmin(), which also checks the password stamp.
  */
-export function verifySessionToken(token: string): string | null {
+export function verifySessionToken(token: string): AdminSession | null {
   try {
-    const secret = getSessionSecret();
     const parts = token.split(':');
-    if (parts.length !== 3) return null;
-
-    const [username, expiryStr, signature] = parts;
-    const expiry = parseInt(expiryStr, 10);
-
-    // Check expiry
-    if (isNaN(expiry) || Math.floor(Date.now() / 1000) > expiry) {
-      return null;
-    }
-
-    // Verify HMAC signature
-    const payload = `${username}:${expiryStr}`;
-    const expectedSignature = crypto
-      .createHmac('sha256', secret)
-      .update(payload)
-      .digest('hex');
-
-    // Timing-safe comparison to prevent timing attacks
-    if (signature.length !== expectedSignature.length) return null;
-    const sigBuffer = Buffer.from(signature, 'hex');
-    const expectedBuffer = Buffer.from(expectedSignature, 'hex');
-    if (sigBuffer.length !== expectedBuffer.length) return null;
-    if (!crypto.timingSafeEqual(sigBuffer, expectedBuffer)) return null;
-
-    return username;
+    if (parts.length !== 4) return null;
+    const [username, expiry, stamp, signature] = parts;
+    if (!(Number(expiry) > Date.now() / 1000)) return null;
+    return sameText(signature, sign(`${username}:${expiry}:${stamp}`)) ? { username, stamp } : null;
   } catch {
     return null;
   }
@@ -79,8 +54,11 @@ export async function verifyAdminPassword(password: string, hash: string): Promi
   return bcrypt.compare(password, hash);
 }
 
-export async function setAdminSession(username: string) {
-  const token = createSessionToken(username);
+export const hashAdminPassword = (password: string) => bcrypt.hash(password, 12);
+
+export async function setAdminSession(admin: { username: string; passwordHash: string }) {
+  const payload = `${admin.username}:${Math.floor(Date.now() / 1000) + SESSION_MAX_AGE}:${passwordStamp(admin.passwordHash)}`;
+  const token = `${payload}:${sign(payload)}`;
   const cookieStore = await cookies();
   cookieStore.set(ADMIN_COOKIE_NAME, token, {
     httpOnly: true,
@@ -96,9 +74,7 @@ export async function clearAdminSession() {
   cookieStore.delete(ADMIN_COOKIE_NAME);
 }
 
-export async function isAdminAuthenticated(): Promise<boolean> {
-  const cookieStore = await cookies();
-  const session = cookieStore.get(ADMIN_COOKIE_NAME);
-  if (!session?.value) return false;
-  return verifySessionToken(session.value) !== null;
+export async function readAdminSession(): Promise<AdminSession | null> {
+  const token = (await cookies()).get(ADMIN_COOKIE_NAME)?.value;
+  return token ? verifySessionToken(token) : null;
 }

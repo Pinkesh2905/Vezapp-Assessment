@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { clsx } from 'clsx';
-import { BarChart3, CircleHelp, ClipboardCheck, FileText, House, LogOut, Menu, Users, X } from 'lucide-react';
+import { BarChart3, CircleHelp, ClipboardCheck, FileText, House, KeyRound, LogOut, Menu, Users, X } from 'lucide-react';
 import { BigV } from '@/components/brand/BigV';
 import { Logo } from '@/components/brand/Logo';
 
@@ -53,8 +53,19 @@ const NavLinks: React.FC<{ onPick?: () => void }> = ({ onPick }) => {
           );
         })}
       </nav>
-      <button type="button" onClick={logout} className="m-3 mt-auto flex min-h-12 items-center gap-3 rounded-lg px-4 text-left text-[15px] font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-950 active:bg-gray-200">
-        <LogOut className="h-4 w-4" aria-hidden="true" /> Log out
+      <Link
+        href="/admin/password"
+        onClick={onPick}
+        aria-current={pathname === '/admin/password' ? 'page' : undefined}
+        className={clsx(
+          'mx-3 mt-auto flex min-h-12 shrink-0 items-center gap-3 rounded-lg px-2.5 text-[15px]',
+          pathname === '/admin/password' ? 'bg-brand-tint font-bold text-gray-950' : 'font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-950 active:bg-gray-200'
+        )}
+      >
+        <span className="flex h-8 w-8 items-center justify-center"><KeyRound className="h-[18px] w-[18px]" aria-hidden="true" /></span> Change password
+      </Link>
+      <button type="button" onClick={logout} className="mx-3 mb-3 flex shrink-0 min-h-12 items-center gap-3 rounded-lg px-2.5 text-left text-[15px] font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-950 active:bg-gray-200">
+        <span className="flex h-8 w-8 items-center justify-center"><LogOut className="h-[18px] w-[18px]" aria-hidden="true" /></span> Log out
       </button>
     </>
   );
@@ -71,7 +82,7 @@ export const AdminLayoutShell: React.FC<{ children: React.ReactNode }> = ({ chil
         <Link href="/admin" className="px-6 pb-7 pt-6" aria-label="Home"><Logo className="h-10" /></Link>
         <NavLinks />
         {/* Only where the menu leaves room for the whole mark; the home page shows its own */}
-        {pathname !== '/admin' && <BigV className="pointer-events-none absolute bottom-[88px] left-1/2 -z-10 w-[132px] -translate-x-1/2 text-logo opacity-30 [@media(max-height:680px)]:hidden" />}
+        {pathname !== '/admin' && <BigV className="pointer-events-none absolute bottom-[136px] left-1/2 -z-10 w-[132px] -translate-x-1/2 text-logo opacity-30 [@media(max-height:700px)]:hidden" />}
       </aside>
 
       {/* Phones and tablets */}

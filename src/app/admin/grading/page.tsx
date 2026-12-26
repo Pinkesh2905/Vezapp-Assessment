@@ -7,6 +7,7 @@ import { Empty, ErrorNote, Loading, PageHeader } from '@/components/ui/States';
 import { AnswerReview, GradeForm } from '@/components/admin/AnswerReview';
 import { InlineCode } from '@/components/test/QuestionText';
 import { getCategory } from '@/config/categories';
+import { adminFetch } from '@/lib/admin-fetch';
 
 export default function GradingPage() {
   const [items, setItems] = useState<any[] | null>(null);
@@ -14,7 +15,7 @@ export default function GradingPage() {
 
   const load = useCallback(async () => {
     try {
-      const data = await fetch('/api/grading').then((r) => r.json());
+      const data = await adminFetch('/api/grading').then((r) => r.json());
       if (!data.success) throw new Error();
       setError('');
       setItems(data.pendingResponses);

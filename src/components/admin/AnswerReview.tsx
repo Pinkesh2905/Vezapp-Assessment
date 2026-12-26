@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/Input';
 import { ErrorNote } from '@/components/ui/States';
 import { ExcelGrid } from '@/components/test/ExcelGrid';
 import { InlineCode } from '@/components/test/QuestionText';
+import { adminFetch } from '@/lib/admin-fetch';
 
 function parse<T>(json?: string | null): T | null {
   try {
@@ -134,7 +135,7 @@ export const GradeForm: React.FC<{ response: any; onSaved: (updated: any) => voi
     setSaving(true);
     setError('');
     try {
-      const res = await fetch('/api/grading', {
+      const res = await adminFetch('/api/grading', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ responseId: response.id, manualScore, manualNotes: notes }),

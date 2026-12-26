@@ -10,6 +10,7 @@ import { Textarea } from '@/components/ui/Textarea';
 import { ErrorNote, PageHeader } from '@/components/ui/States';
 import { CATEGORIES } from '@/config/categories';
 import { ArrowLeft } from 'lucide-react';
+import { adminFetch } from '@/lib/admin-fetch';
 
 type Bank = Record<string, Record<string, number>>;
 
@@ -31,7 +32,7 @@ export default function NewTestTemplatePage() {
   );
 
   useEffect(() => {
-    fetch('/api/tests')
+    adminFetch('/api/tests')
       .then((res) => res.json())
       .then((data) => {
         if (data.success) setBank(data.bank);
@@ -54,7 +55,7 @@ export default function NewTestTemplatePage() {
     setError(null);
 
     try {
-      const res = await fetch('/api/tests', {
+      const res = await adminFetch('/api/tests', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, description, timeLimitMinutes, difficulty, counts }),

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { requireAdmin } from '@/lib/admin-guard';
 import { db } from '@/lib/db';
 import { buildInvite } from '@/lib/invite';
 import { mailReady, sendMail } from '@/lib/mailer';
@@ -7,6 +8,9 @@ const fail = (error: string, status: number) => NextResponse.json({ success: fal
 
 /** Mails the test link to the candidate. Only signed-in admins reach this (see proxy.ts). */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   if (!mailReady()) return fail('No mail account is connected.', 503);
 
   const { id } = await params;

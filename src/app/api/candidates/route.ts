@@ -1,9 +1,13 @@
 import { NextResponse } from 'next/server';
+import { requireAdmin } from '@/lib/admin-guard';
 import { db } from '@/lib/db';
 import { mailReady } from '@/lib/mailer';
 import { finalizeOverdueSessions, newAccessCode } from '@/lib/test-session';
 
 export async function GET() {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     await finalizeOverdueSessions();
     const sessions = await db.testSession.findMany({
@@ -25,6 +29,9 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const body = await request.json();
     const candidateName = String(body.candidateName || '').trim();

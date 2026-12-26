@@ -1,6 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { Plus } from 'lucide-react';
+import { requireAdminPage } from '@/lib/admin-guard';
 import { db } from '@/lib/db';
 import { SectionCounts } from '@/components/admin/SectionCounts';
 import { Badge } from '@/components/ui/Badge';
@@ -10,6 +11,7 @@ import { Empty, PageHeader } from '@/components/ui/States';
 export const dynamic = 'force-dynamic';
 
 export default async function TestsPage() {
+  await requireAdminPage();
   const tests = await db.testTemplate.findMany({
     orderBy: { createdAt: 'desc' },
     include: { testQuestions: { select: { question: { select: { category: true } } } }, _count: { select: { sessions: true } } },

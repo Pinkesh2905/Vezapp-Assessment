@@ -9,6 +9,7 @@ import { Select } from '@/components/ui/Select';
 import { Empty, ErrorNote, Loading, PageHeader } from '@/components/ui/States';
 import { ScoreBar, ScoreLegend, VerdictText } from '@/components/admin/Performance';
 import { marks, type Performance } from '@/lib/performance';
+import { adminFetch } from '@/lib/admin-fetch';
 
 interface Result {
   id: string;
@@ -139,7 +140,7 @@ export default function ResultsPage() {
 
   const load = useCallback(async () => {
     try {
-      const data = await fetch('/api/results').then((r) => r.json());
+      const data = await adminFetch('/api/results').then((r) => r.json());
       if (!data.success) throw new Error();
       setError('');
       setResults(data.results);
