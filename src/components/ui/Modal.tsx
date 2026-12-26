@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 
 interface ModalProps {
@@ -9,68 +9,60 @@ interface ModalProps {
   title: string;
   children: React.ReactNode;
   footer?: React.ReactNode;
-  maxWidth?: 'sm' | 'md' | 'lg' | 'xl';
 }
 
-export const Modal: React.FC<ModalProps> = ({
-  isOpen,
-  onClose,
-  title,
-  children,
-  footer,
-  maxWidth = 'md',
-}) => {
-  // Handle ESC key to close
+/** A sheet from the bottom on phones, a window in the middle on larger screens. Long content scrolls inside it. */
+export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, footer }) => {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+    closeRef.current = onClose;
+  });
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const before = document.activeElement as HTMLElement | null;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeRef.current();
+      if (e.key !== 'Tab' || !boxRef.current) return;
+      const items = [...boxRef.current.querySelectorAll<HTMLElement>('a[href],button:not(:disabled),input,select,textarea')];
+      const edge = e.shiftKey ? items[0] : items[items.length - 1];
+      if (document.activeElement === edge) {
+        e.preventDefault();
+        (e.shiftKey ? items[items.length - 1] : items[0])?.focus();
+      }
     };
-    if (isOpen) {
-      document.addEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = 'hidden';
-    }
+    document.addEventListener('keydown', onKey);
+    document.body.style.overflow = 'hidden';
+    boxRef.current?.focus();
     return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = 'unset';
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = '';
+      before?.focus?.();
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
-  const maxWidthClasses = {
-    sm: 'max-w-sm',
-    md: 'max-w-md',
-    lg: 'max-w-lg',
-    xl: 'max-w-xl',
-  };
-
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/40 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 transition-all duration-200">
-      <div 
-        className={`bg-white rounded-2xl sm:rounded-3xl shadow-[0_20px_50px_rgba(13,35,63,0.18)] border border-gray-100/90 w-full ${maxWidthClasses[maxWidth]} overflow-visible relative animate-in fade-in zoom-in-95 duration-150`}
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-gray-950/45 backdrop-blur-[3px] sm:items-center sm:p-6" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div
+        ref={boxRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
+        aria-label={title}
+        className="flex max-h-[92dvh] w-full max-w-lg flex-col enter overflow-hidden rounded-t-2xl bg-white shadow-raised outline-none focus-visible:outline-none sm:rounded-2xl"
       >
-        {/* Modal Header */}
-        <div className="px-5 py-4 sm:px-6 sm:py-5 border-b border-gray-100 flex items-center justify-between rounded-t-2xl sm:rounded-t-3xl">
-          <h3 className="text-base sm:text-lg font-bold text-gray-950 tracking-tight">{title}</h3>
-          <button
-            onClick={onClose}
-            className="w-10 h-10 sm:w-8 sm:h-8 rounded-full bg-gray-50 hover:bg-gray-100 text-gray-500 hover:text-gray-700 flex items-center justify-center transition-colors cursor-pointer"
-            aria-label="Close dialog"
-          >
-            <X className="w-4 h-4" />
+        <div className="flex items-center justify-between py-3 pl-6 pr-3">
+          <h2 className="text-xl font-bold text-gray-950">{title}</h2>
+          <button type="button" onClick={onClose} aria-label="Close" className="flex h-11 w-11 items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 active:bg-gray-200">
+            <X className="h-5 w-5" />
           </button>
         </div>
-
-        {/* Modal Body */}
-        <div className="p-5 sm:p-7">{children}</div>
-
-        {/* Optional Footer */}
+        <div className="overflow-y-auto overscroll-contain px-6 pb-6 pt-1">{children}</div>
         {footer && (
-          <div className="px-6 py-4 bg-[#F8FBFC] border-t border-gray-100 flex justify-end gap-3 rounded-b-3xl">
-            {footer}
-          </div>
+          <div className="grid grid-cols-2 gap-2 border-t border-gray-100 px-6 pt-4 pb-[max(16px,env(safe-area-inset-bottom))] sm:flex sm:justify-end">{footer}</div>
         )}
       </div>
     </div>

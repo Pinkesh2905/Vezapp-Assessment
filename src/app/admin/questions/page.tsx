@@ -1,226 +1,121 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Button } from '@/components/ui/Button';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Button, buttonClass } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { Badge } from '@/components/ui/Badge';
-import { Table } from '@/components/ui/Table';
+import { Modal } from '@/components/ui/Modal';
+import { Select } from '@/components/ui/Select';
+import { Empty, ErrorNote, Loading, PageHeader } from '@/components/ui/States';
 import { CATEGORIES, getCategory } from '@/config/categories';
-import { Plus, Search, Edit2, Trash2 } from 'lucide-react';
 
-const FILTERS = [{ id: 'all', label: 'All Categories' }, ...CATEGORIES];
+const TYPES: Record<string, string> = { mcq: 'Choice', short_answer: 'Written', sql_query: 'SQL query', formula: 'Formula' };
+const PAGE = 40;
 
 export default function QuestionsPage() {
-  const [questions, setQuestions] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [selectedCategory, setSelectedCategory] = useState('all');
-  const [searchTerm, setSearchTerm] = useState('');
+  const [questions, setQuestions] = useState<any[] | null>(null);
+  const [error, setError] = useState('');
+  const [category, setCategory] = useState('all');
+  const [level, setLevel] = useState('all');
+  const [search, setSearch] = useState('');
+  const [limit, setLimit] = useState(PAGE);
+  const [deleting, setDeleting] = useState<any>(null);
+  const [busy, setBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
-  const fetchQuestions = async () => {
-    setLoading(true);
+  const load = useCallback(async () => {
     try {
-      const params = new URLSearchParams();
-      if (selectedCategory !== 'all') params.append('category', selectedCategory);
-      if (searchTerm) params.append('search', searchTerm);
-
-      const res = await fetch(`/api/questions?${params.toString()}`);
-      const data = await res.json();
-      if (data.success) {
-        setQuestions(data.questions);
-      }
-    } catch (err) {
-      console.error('Failed to fetch questions:', err);
-    } finally {
-      setLoading(false);
+      const data = await fetch('/api/questions').then((r) => r.json());
+      if (!data.success) throw new Error();
+      setError('');
+      setQuestions(data.questions);
+    } catch {
+      setError('Could not load the questions. Check your internet and try again.');
     }
-  };
+  }, []);
 
   useEffect(() => {
-    fetchQuestions();
-  }, [selectedCategory]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- first load from the server
+    load();
+  }, [load]);
 
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    fetchQuestions();
-  };
-
-  const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this question?')) return;
+  const remove = async () => {
+    setBusy(true);
+    setDeleteError('');
     try {
-      const res = await fetch(`/api/questions/${id}`, { method: 'DELETE' });
-      const data = await res.json();
-      if (data.success) {
-        setQuestions(questions.filter((q) => q.id !== id));
-      } else {
-        alert(data.error || 'Could not delete this question');
+      const data = await fetch(`/api/questions/${deleting.id}`, { method: 'DELETE' }).then((r) => r.json());
+      if (!data.success) {
+        setDeleteError(data.error || 'This question was not deleted.');
+        return;
       }
-    } catch (err) {
-      console.error('Delete failed:', err);
+      setQuestions((prev) => prev?.filter((q) => q.id !== deleting.id) ?? null);
+      setDeleting(null);
+    } catch {
+      setDeleteError('Not deleted. Check your internet and try again.');
+    } finally {
+      setBusy(false);
     }
   };
 
-  const getCategoryBadge = (cat: string) => <Badge variant={getCategory(cat).badge}>{getCategory(cat).label}</Badge>;
-
-  const getDifficultyBadge = (diff: string) => {
-    switch (diff) {
-      case 'easy':
-        return <Badge variant="green" size="sm">Easy</Badge>;
-      case 'medium':
-        return <Badge variant="amber" size="sm">Medium</Badge>;
-      case 'hard':
-        return <Badge variant="red" size="sm">Hard</Badge>;
-      default:
-        return <Badge variant="gray" size="sm">{diff}</Badge>;
-    }
+  const term = search.trim().toLowerCase();
+  const found = (questions ?? []).filter(
+    (q) => (category === 'all' || q.category === category) && (level === 'all' || q.difficulty === level) && (!term || q.questionText.toLowerCase().includes(term))
+  );
+  const pick = (set: (v: string) => void) => (e: { target: { value: string } }) => {
+    set(e.target.value);
+    setLimit(PAGE);
   };
+  const countIn = (id: string) => (questions ?? []).filter((q) => q.category === id).length;
+  const add = <Link href="/admin/questions/new" className={buttonClass()}><Plus className="h-4 w-4" aria-hidden="true" /> New question</Link>;
 
   return (
-    <div className="space-y-8 max-w-7xl mx-auto">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-950 tracking-tight">
-            Question Bank Manager
-          </h1>
-          <p className="text-xs sm:text-sm text-gray-500 font-normal mt-1">
-            Create, view, and organize candidate assessment questions across all skill areas.
-          </p>
-        </div>
-        <Link href="/admin/questions/new">
-          <Button icon={<Plus className="w-4 h-4" />}>Add Question</Button>
-        </Link>
+    <div className="mx-auto max-w-[1000px]">
+      <PageHeader title="Questions" note={questions ? `${questions.length} questions in the bank` : undefined} action={add} />
+
+      <div className="mb-5 grid gap-3 sm:grid-cols-[1.4fr_1fr_150px]">
+        <Input type="search" aria-label="Search question text" placeholder="Search question text" value={search} onChange={pick(setSearch)} />
+        <Select aria-label="Section" value={category} onChange={pick(setCategory)} options={[{ value: 'all', label: 'All sections' }, ...CATEGORIES.map((c) => ({ value: c.id, label: questions ? `${c.label} (${countIn(c.id)})` : c.label }))]} />
+        <Select aria-label="Level" value={level} onChange={pick(setLevel)} options={[{ value: 'all', label: 'All levels' }, { value: 'easy', label: 'Easy' }, { value: 'medium', label: 'Medium' }, { value: 'hard', label: 'Hard' }]} />
       </div>
 
-      {/* Filter and Search Bar Card */}
-      <div className="bg-white rounded-3xl border border-gray-100/90 shadow-[0_2px_16px_rgba(0,0,0,0.02)] p-4 sm:p-5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          {/* Category Filter Pills */}
-          <div className="flex flex-wrap gap-1.5">
-            {FILTERS.map((cat) => (
-              <button
-                key={cat.id}
-                onClick={() => setSelectedCategory(cat.id)}
-                className={`px-3.5 py-2 text-xs font-bold rounded-xl sm:rounded-2xl transition-all cursor-pointer ${
-                  selectedCategory === cat.id
-                    ? 'bg-gradient-to-r from-[#12c5bb] to-[#10b8b2] text-white shadow-[0_4px_14px_rgba(18,197,187,0.25)]'
-                    : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-                }`}
-              >
-                {cat.label}
-              </button>
-            ))}
-          </div>
+      {error && <div className="mb-6 flex flex-wrap items-center gap-3"><ErrorNote>{error}</ErrorNote><Button variant="outline" onClick={load}>Try again</Button></div>}
+      {!questions && !error && <Loading label="Loading questions" rows={8} />}
+      {questions && found.length === 0 && <Empty title={questions.length ? 'No question matches' : 'No questions yet'} action={questions.length ? undefined : add}>{questions.length ? 'Change the search or the filters.' : 'Add the first one.'}</Empty>}
 
-          {/* Search Form */}
-          <form onSubmit={handleSearchSubmit} className="flex gap-2 w-full lg:w-72">
-            <Input
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search question text..."
-              className="text-xs !min-h-[40px]"
-            />
-            <Button type="submit" variant="secondary" size="sm" icon={<Search className="w-3.5 h-3.5" />}>
-              Search
-            </Button>
-          </form>
-        </div>
-      </div>
-
-      {/* Content: Mobile Stacked Cards (<md) vs Desktop Table (>=md) */}
-      {loading ? (
-        <div className="p-16 text-center text-sm text-gray-400 bg-white rounded-3xl border border-gray-100/90 shadow-[0_4px_24px_rgba(0,0,0,0.02)]">
-          <div className="animate-spin w-6 h-6 border-2 border-[#12C9C0] border-t-transparent rounded-full mx-auto mb-3" />
-          Loading questions...
-        </div>
-      ) : questions.length === 0 ? (
-        <div className="p-12 text-center text-sm text-gray-400 bg-white rounded-3xl border border-gray-100/90 shadow-[0_4px_24px_rgba(0,0,0,0.02)]">
-          No questions found. Add your first question to build the bank.
-        </div>
-      ) : (
+      {found.length > 0 && (
         <>
-          {/* Mobile Stacked Cards View (<md) */}
-          <div className="space-y-3.5 block md:hidden">
-            {questions.map((q) => (
-              <div
-                key={q.id}
-                className="bg-white rounded-2xl border border-gray-100/90 shadow-[0_2px_14px_rgba(0,0,0,0.03)] p-4 space-y-3"
-              >
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div className="flex items-center gap-2">
-                    {getCategoryBadge(q.category)}
-                    {getDifficultyBadge(q.difficulty)}
-                  </div>
-                  <span className="text-[11px] text-gray-500 font-medium capitalize bg-gray-50 px-2 py-0.5 rounded-md border border-gray-100">
-                    {q.questionType.replace('_', ' ')}
-                  </span>
+          <ul className="panel divide-y divide-gray-200">
+            {found.slice(0, limit).map((q) => (
+              <li key={q.id} className="flex items-start gap-3 py-2.5 pl-4 pr-2">
+                <div className="min-w-0 flex-1 py-1">
+                  <p className="line-clamp-2 text-[15px] leading-relaxed text-gray-950 break-words">{q.questionText.replace(/`/g, '')}</p>
+                  <p className="mt-0.5 text-sm text-gray-500">{getCategory(q.category).label}, {q.difficulty}, {(TYPES[q.questionType] ?? q.questionType).toLowerCase().replace('sql', 'SQL')}</p>
                 </div>
-
-                <p className="text-xs sm:text-sm font-semibold text-gray-900 leading-relaxed">
-                  {q.questionText}
-                </p>
-
-                <div className="pt-2 border-t border-gray-50 flex items-center justify-end gap-2">
-                  <Link href={`/admin/questions/${q.id}`} className="flex-1">
-                    <button className="w-full min-h-[44px] rounded-xl bg-gray-50 hover:bg-gray-100 text-gray-700 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors shadow-2xs border border-gray-200/80">
-                      <Edit2 className="w-3.5 h-3.5" />
-                      <span>Edit Question</span>
-                    </button>
-                  </Link>
-
-                  <button
-                    onClick={() => handleDelete(q.id)}
-                    className="w-11 h-11 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 flex items-center justify-center transition-colors cursor-pointer shrink-0 border border-rose-100"
-                    title="Delete question"
-                    aria-label="Delete question"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                <div className="flex shrink-0">
+                  <Link href={`/admin/questions/${q.id}`} aria-label="Edit question" title="Edit" className="flex h-11 w-11 items-center justify-center rounded-md text-gray-600 hover:bg-gray-100 hover:text-gray-950 active:bg-gray-200"><Pencil className="h-4 w-4" /></Link>
+                  <button type="button" onClick={() => { setDeleteError(''); setDeleting(q); }} aria-label="Delete question" title="Delete" className="flex h-11 w-11 items-center justify-center rounded-md text-gray-500 hover:bg-wrong-tint hover:text-wrong active:bg-gray-200"><Trash2 className="h-4 w-4" /></button>
                 </div>
-              </div>
+              </li>
             ))}
-          </div>
-
-          {/* Desktop Table View (>=md) */}
-          <div className="hidden md:block">
-            <Table
-              headers={['Question', 'Category', 'Type', 'Difficulty', 'Actions']}
-              emptyText="No questions found. Add your first question to build the bank."
-            >
-              {questions.map((q) => (
-                <tr key={q.id} className="hover:bg-[#F8FBFC] transition-colors">
-                  <td className="px-5 py-4 max-w-md">
-                    <p className="text-xs sm:text-sm font-semibold text-gray-900 line-clamp-2 leading-relaxed">
-                      {q.questionText}
-                    </p>
-                  </td>
-                  <td className="px-5 py-4 whitespace-nowrap">{getCategoryBadge(q.category)}</td>
-                  <td className="px-5 py-4 whitespace-nowrap text-xs text-gray-600 capitalize font-medium">
-                    {q.questionType.replace('_', ' ')}
-                  </td>
-                  <td className="px-5 py-4 whitespace-nowrap">{getDifficultyBadge(q.difficulty)}</td>
-                  <td className="px-5 py-4 whitespace-nowrap">
-                    <div className="flex items-center gap-1.5">
-                      <Link href={`/admin/questions/${q.id}`}>
-                        <button className="w-8 h-8 rounded-xl hover:bg-gray-100 text-gray-500 hover:text-gray-800 flex items-center justify-center transition-colors shadow-2xs">
-                          <Edit2 className="w-3.5 h-3.5" />
-                        </button>
-                      </Link>
-                      <button
-                        onClick={() => handleDelete(q.id)}
-                        className="w-8 h-8 rounded-xl hover:bg-rose-50 text-gray-400 hover:text-rose-600 flex items-center justify-center transition-colors cursor-pointer"
-                        title="Delete question"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </Table>
+          </ul>
+          <div className="mt-4 flex flex-wrap items-center gap-4 text-sm text-gray-600">
+            Showing {Math.min(limit, found.length)} of {found.length}
+            {limit < found.length && <Button variant="outline" size="sm" onClick={() => setLimit(limit + PAGE)}>Show more</Button>}
           </div>
         </>
       )}
+
+      <Modal
+        isOpen={Boolean(deleting)}
+        onClose={() => setDeleting(null)}
+        title="Delete question?"
+        footer={<><Button variant="outline" onClick={() => setDeleting(null)}>Keep</Button><Button variant="danger" onClick={remove} isLoading={busy}>Delete</Button></>}
+      >
+        <p className="line-clamp-4 text-[15px] leading-relaxed text-gray-800">{deleting?.questionText}</p>
+        <p className="mt-3 text-sm text-gray-600">This cannot be undone.</p>
+        {deleteError && <ErrorNote className="mt-3">{deleteError}</ErrorNote>}
+      </Modal>
     </div>
   );
 }

@@ -1,36 +1,28 @@
-'use client';
-
 import React from 'react';
-import { Card } from '@/components/ui/Card';
-import { BRANDING } from '@/config/branding';
-import { BrandBackground } from '@/components/ui/BrandBackground';
-import { CheckCircle } from 'lucide-react';
+import { Check } from 'lucide-react';
+import { VezappMark } from '@/components/brand/VezappMark';
+import { WelcomeShell } from '@/components/brand/WelcomeShell';
+
+const PIECES = Array.from({ length: 16 }, (_, i) => {
+  const angle = (i / 16) * Math.PI * 2;
+  const far = 130 + (i % 4) * 55;
+  return { '--x': `${Math.round(Math.cos(angle) * far)}px`, '--y': `${Math.round(Math.sin(angle) * far * 0.8)}px`, '--r': `${(i % 5) * 70 - 140}deg` } as React.CSSProperties;
+});
 
 export default function SubmittedPage() {
   return (
-    <div className="min-h-screen relative flex items-center justify-center p-4">
-      <BrandBackground showWatermark={true} />
-
-      <Card className="max-w-md w-full !p-5 sm:!p-8 text-center relative z-10 shadow-[0_20px_50px_rgba(13,35,63,0.12)] border border-teal-100/80 bg-white/95 backdrop-blur-md rounded-2xl sm:rounded-3xl">
-        <img
-          src={BRANDING.logoPath}
-          alt={BRANDING.companyName}
-          className="h-8 sm:h-10 w-auto mx-auto mb-4 sm:mb-6 object-contain"
-        />
-
-        <div className="w-14 h-14 sm:w-16 sm:h-16 bg-[#E6FAF8] text-[#0F9688] rounded-full flex items-center justify-center mx-auto mb-3 sm:mb-4 border border-[#18E6D2]/40 shadow-[0_0_20px_rgba(24,230,210,0.25)]">
-          <CheckCircle className="w-8 h-8 sm:w-9 sm:h-9" />
+    <WelcomeShell>
+      <div className="panel relative mx-auto w-full max-w-[600px] px-6 py-12 text-center !shadow-raised sm:px-12 sm:py-16">
+        <div className="pointer-events-none absolute left-1/2 top-24" aria-hidden="true">
+          {PIECES.map((style, i) => (
+            <span key={i} className="burst absolute opacity-0" style={style}><VezappMark className={i % 3 ? 'w-6 text-logo' : 'w-9 text-brand'} /></span>
+          ))}
         </div>
-
-        <h1 className="text-lg sm:text-xl font-bold text-gray-900 mb-2">Test Submitted Successfully</h1>
-        <p className="text-xs text-gray-600 leading-relaxed mb-5 sm:mb-6">
-          Thank you for completing your assessment with <strong>{BRANDING.companyName}</strong>. Your responses have been recorded and locked for HR evaluation.
-        </p>
-
-        <div className="p-3 sm:p-3.5 bg-teal-50/70 rounded-xl border border-teal-100 text-[11.5px] sm:text-[12px] text-teal-900 font-medium leading-relaxed">
-          You may now safely close this browser window or tab. The hiring team will be in touch with next steps.
-        </div>
-      </Card>
-    </div>
+        <span className="pop-in mx-auto flex h-20 w-20 items-center justify-center rounded-xl bg-brand-tint text-brand"><Check className="h-10 w-10" strokeWidth={3} aria-hidden="true" /></span>
+        <h1 className="mt-7 text-[38px] font-extrabold leading-[1.06] tracking-[-0.04em] text-gray-950 sm:text-[52px]">Done. <span className="text-bar">Good work!</span></h1>
+        <p className="mx-auto mt-4 max-w-md text-[17px] leading-relaxed text-gray-600">Your test is submitted and all your answers are saved. Your interviewer will contact you about the next step.</p>
+        <p className="mt-3 text-[15px] text-gray-500">You can close this page now.</p>
+      </div>
+    </WelcomeShell>
   );
 }

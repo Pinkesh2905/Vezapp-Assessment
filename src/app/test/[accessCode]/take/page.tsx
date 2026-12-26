@@ -2,29 +2,22 @@
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { TestHeader } from '@/components/layout/TestHeader';
+import { ChevronLeft, ChevronRight, Maximize } from 'lucide-react';
+import { Logo } from '@/components/brand/Logo';
 import { Timer } from '@/components/test/Timer';
-import { ProgressBar } from '@/components/test/ProgressBar';
 import { McqQuestion } from '@/components/test/McqQuestion';
 import { ShortAnswerQuestion } from '@/components/test/ShortAnswerQuestion';
 import { SqlEditor } from '@/components/test/SqlEditor';
 import { ExcelGrid } from '@/components/test/ExcelGrid';
 import { FormulaInput } from '@/components/test/FormulaInput';
+import { QuestionNav } from '@/components/test/QuestionNav';
 import { QuestionText } from '@/components/test/QuestionText';
 import { useAnswerSync } from '@/components/test/useAnswerSync';
-import { getCategory } from '@/config/categories';
-import { enterFullscreen } from '@/lib/fullscreen';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
-import { BrandBackground } from '@/components/ui/BrandBackground';
-import { 
-  ChevronLeft, 
-  ChevronRight, 
-  CheckCircle, 
-  AlertTriangle, 
-  Maximize, 
-  ShieldAlert 
-} from 'lucide-react';
+import { ErrorNote, Spinner } from '@/components/ui/States';
+import { getCategory } from '@/config/categories';
+import { enterFullscreen } from '@/lib/fullscreen';
 
 export default function TakeTestPage({
   params,
@@ -67,7 +60,7 @@ export default function TakeTestPage({
       .then((res) => res.json())
       .then((data) => {
         if (!data.success) {
-          setError(data.error || 'Failed to load test session');
+          setError(data.error || 'This test could not be loaded.');
         } else {
           setSession(data.session);
           if (data.session.isLocked || data.session.status === 'completed') {
@@ -104,7 +97,7 @@ export default function TakeTestPage({
           setQueryRuns(runMap);
         }
       })
-      .catch(() => setError('Network error fetching test session'))
+      .catch(() => setError('Could not reach the server. Check your internet and try again.'))
       .finally(() => setLoading(false));
   }, [accessCode, router, goToSubmitted]);
 
@@ -208,20 +201,6 @@ export default function TakeTestPage({
     mainScrollRef.current?.scrollTo({ top: 0 });
   };
 
-  const handlePrev = () => {
-    if (currentIndex > 0) {
-      setCurrentIndex(currentIndex - 1);
-      mainScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-  };
-
-  const handleNext = () => {
-    if (currentIndex < questions.length - 1) {
-      setCurrentIndex(currentIndex + 1);
-      mainScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-  };
-
   const submittingRef = useRef(false);
   const handleSubmitFinal = async () => {
     if (submittingRef.current) return;
@@ -268,33 +247,29 @@ export default function TakeTestPage({
 
   if (loading) {
     return (
-      <div className="h-screen w-screen bg-[#F8FBFC] flex items-center justify-center p-4">
-        <div className="text-center text-sm text-gray-400">
-          <div className="animate-spin w-7 h-7 border-3 border-[#12C9C0] border-t-transparent rounded-full mx-auto mb-3" />
-          Loading question paper...
-        </div>
-      </div>
+      <p role="status" className="flex h-dvh items-center justify-center gap-3 text-gray-600"><Spinner className="h-5 w-5" /> Loading your questions</p>
     );
   }
 
   if (error || questions.length === 0) {
     return (
-      <div className="h-screen w-screen bg-[#F8FBFC] flex items-center justify-center p-4">
-        <div className="max-w-md w-full p-8 text-center bg-white rounded-3xl border border-gray-100 shadow-[0_12px_36px_rgba(13,35,63,0.08)]">
-          <h2 className="text-lg font-bold text-gray-900 mb-2">Assessment Error</h2>
-          <p className="text-xs sm:text-sm text-gray-500">{error || 'No questions found in this assessment.'}</p>
-        </div>
-      </div>
+      <main className="mx-auto flex min-h-dvh max-w-md flex-col items-start justify-center gap-4 p-5">
+        <Logo />
+        <h1 className="text-2xl font-bold text-gray-950">The test did not open</h1>
+        <ErrorNote>{error || 'This test has no questions. Please tell your interviewer.'}</ErrorNote>
+        <Button variant="outline" onClick={() => window.location.reload()}>Try again</Button>
+      </main>
     );
   }
 
   const currentQuestion = questions[currentIndex];
-  const answeredCount = Object.keys(answers).filter((k) => answers[k] && answers[k].trim() !== '').length;
+  const answeredCount = questions.filter((q) => answers[q.id]?.trim()).length;
 
-  const isAnswered = (q: any) => Boolean(answers[q.id]?.trim());
+  const isAnswered = (id: string) => Boolean(answers[id]?.trim());
   const sections = [...new Set(questions.map((q) => q.category))];
-  const category = getCategory(currentQuestion.category);
-  const sectionTitle = `Section ${sections.indexOf(currentQuestion.category) + 1} of ${sections.length}: ${category.sectionTitle}`;
+  const isLast = currentIndex === questions.length - 1;
+  const saveText = saveState === 'offline' ? 'Not saved, retrying' : saveState === 'saving' ? 'Saving' : 'Saved';
+  const nav = <QuestionNav questions={questions} current={currentIndex} isAnswered={isAnswered} onGo={goToQuestion} />;
 
   // Render question UI component
   const renderQuestionBody = () => {
@@ -380,210 +355,96 @@ export default function TakeTestPage({
   };
 
   return (
-    <div className="h-screen w-screen overflow-hidden flex flex-col select-none relative">
-      <BrandBackground showWatermark={true} />
+    <div className="flex h-dvh flex-col">
+      <header className="flex shrink-0 items-center justify-between gap-3 bg-white px-4 py-2 pt-[max(8px,env(safe-area-inset-top))] sm:px-6">
+        <div className="flex min-w-0 items-center gap-4">
+          <Logo className="h-7 sm:h-8" />
+          <p className="min-w-0 truncate text-sm text-gray-600 max-md:hidden">{session.testTemplate?.name}, {session.candidateName}</p>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          {!isFullscreen && (
+            <Button variant="outline" size="sm" onClick={requestFullscreenMode} aria-label="Full screen" icon={<Maximize className="h-4 w-4" aria-hidden="true" />}>
+              <span className="max-sm:hidden">Full screen</span>
+            </Button>
+          )}
+          <Timer remainingSeconds={session.remainingSeconds} onTimeExpired={handleSubmitFinal} />
+        </div>
+      </header>
 
-      {/* 1. Header (Fixed Height, Shrink 0) */}
-      <div className="shrink-0 z-40">
-        <TestHeader
-          testTitle={session.testTemplate?.name}
-          candidateName={session.candidateName}
-          isFullscreen={isFullscreen}
-          onRequestFullscreen={requestFullscreenMode}
-          timerComponent={
-            <Timer
-              remainingSeconds={session.remainingSeconds}
-              onTimeExpired={handleSubmitFinal}
-            />
-          }
-        />
+      {/* How far the candidate is */}
+      <div className="h-1 shrink-0 bg-gray-200" aria-hidden="true">
+        <div className="h-full rounded-r-full bg-bar transition-[width] duration-300" style={{ width: `${((currentIndex + 1) / questions.length) * 100}%` }} />
       </div>
 
-      {/* 2. Scrollable Middle Area (Flex 1, Independent Scroll) */}
-      <main
-        ref={mainScrollRef}
-        className="flex-1 overflow-y-auto w-full px-3 py-4 sm:px-6 md:px-8 overscroll-contain"
-      >
-        <div className="max-w-4xl mx-auto space-y-4 sm:space-y-6 pb-16">
-          <div className="bg-white rounded-2xl sm:rounded-3xl border border-gray-100/90 shadow-[0_2px_18px_rgba(0,0,0,0.03)] p-4 sm:p-8 space-y-5 sm:space-y-6">
-            {/* Section Header */}
-            <div className="border-b border-gray-100 pb-3 sm:pb-4 flex flex-col xs:flex-row xs:items-center justify-between gap-1.5">
-              <h2 className="text-xs font-bold text-gray-700 uppercase tracking-wide">
-                {sectionTitle}
-              </h2>
-              <span className="text-xs text-gray-400 font-medium">
-                Difficulty: <strong className="capitalize text-gray-800 font-bold">{currentQuestion.difficulty}</strong>
-              </span>
-            </div>
-
-            {/* Progress Bar */}
-            <ProgressBar
-              current={currentIndex + 1}
-              total={questions.length}
-              categoryName={category.label}
-            />
-
-            {/* Question Body */}
-            <div className="pt-2">{renderQuestionBody()}</div>
+      <div className="flex min-h-0 flex-1">
+        <main ref={mainScrollRef} className="min-w-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-10 pt-5 sm:px-8 sm:pt-7">
+          <div key={currentQuestion.id} className="enter mx-auto max-w-4xl">
+            <p className="mb-4 flex flex-wrap gap-x-4 gap-y-0.5 text-sm text-gray-600">
+              <span className="font-semibold text-gray-950">Question {currentIndex + 1} of {questions.length}</span>
+              <span>{getCategory(currentQuestion.category).sectionTitle}</span>
+              <span className="capitalize">{currentQuestion.difficulty}</span>
+            </p>
+            {renderQuestionBody()}
           </div>
-        </div>
-      </main>
+        </main>
 
-      {/* 3. Action Bar (Fixed at Bottom, Shrink 0, Thumb-Reachable on Mobile) */}
-      <footer className="shrink-0 bg-white/95 backdrop-blur-md border-t border-gray-100 px-4 py-3 sm:px-6 sm:py-4 z-30 shadow-[0_-4px_20px_rgba(0,0,0,0.03)]">
-        <div className="max-w-4xl mx-auto flex items-center justify-between gap-3">
-          <Button
-            variant="outline"
-            size="md"
-            onClick={handlePrev}
-            disabled={currentIndex === 0}
-            className="flex-1 sm:flex-none"
-            icon={<ChevronLeft className="w-4 h-4" />}
-          >
-            Previous
-          </Button>
+        <aside aria-label="All questions" className="w-64 shrink-0 overflow-y-auto border-l border-gray-100 bg-white p-5 max-lg:hidden">
+          <p className="mb-4 text-sm font-semibold text-gray-950">{answeredCount} of {questions.length} answered</p>
+          {nav}
+        </aside>
+      </div>
 
-          <button
-            type="button"
-            onClick={() => setShowSubmitModal(true)}
-            className="text-xs text-gray-500 font-medium text-center cursor-pointer hover:text-gray-900 min-h-[36px] px-2"
-          >
-            <span className="block">
-              Answered: <strong className="text-gray-900 font-bold">{answeredCount}</strong> / {questions.length}
-            </span>
-            <span className={`block text-[11px] ${saveState === 'offline' ? 'text-rose-600 font-bold' : 'text-gray-400'}`}>
-              {saveState === 'offline' ? 'Not saved, retrying...' : saveState === 'saving' ? 'Saving...' : 'All answers saved'}
-            </span>
+      <footer className="shrink-0 border-t border-gray-100 bg-white px-4 py-2.5 pb-[max(10px,env(safe-area-inset-bottom))] sm:px-6">
+        <div className="flex items-center justify-between gap-2">
+          <Button variant="outline" onClick={() => goToQuestion(currentIndex - 1)} disabled={currentIndex === 0} icon={<ChevronLeft className="h-4 w-4" aria-hidden="true" />}>Back</Button>
+          <button type="button" onClick={() => setShowSubmitModal(true)} className="min-h-11 rounded-md px-3 text-center text-sm leading-tight text-gray-700 hover:bg-gray-100 active:bg-gray-200">
+            <span className="block font-semibold underline decoration-gray-300 underline-offset-4">{answeredCount}/{questions.length} answered</span>
+            <span role="status" className={`mt-1 block text-xs ${saveState === 'offline' ? 'font-semibold text-wrong' : 'text-gray-500'}`}>{saveText}</span>
           </button>
-
-          <div className="flex-1 sm:flex-none flex items-center justify-end">
-            {currentIndex < questions.length - 1 ? (
-              <Button
-                variant="primary"
-                size="md"
-                onClick={handleNext}
-                className="w-full sm:w-auto"
-                icon={<ChevronRight className="w-4 h-4" />}
-              >
-                Next Question
-              </Button>
-            ) : (
-              <Button
-                variant="primary"
-                size="md"
-                onClick={() => setShowSubmitModal(true)}
-                className="w-full sm:w-auto"
-                icon={<CheckCircle className="w-4 h-4" />}
-              >
-                Submit Test
-              </Button>
-            )}
-          </div>
+          {isLast ? (
+            <Button onClick={() => setShowSubmitModal(true)}>Finish</Button>
+          ) : (
+            <Button onClick={() => goToQuestion(currentIndex + 1)}>Next <ChevronRight className="h-4 w-4" aria-hidden="true" /></Button>
+          )}
         </div>
       </footer>
 
-      {/* Fullscreen Required Blocking Overlay */}
       {showFullscreenOverlay && (
-        <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.3)] border border-gray-100 max-w-md w-full p-7 text-center space-y-5 animate-in fade-in zoom-in-95">
-            <div className="w-14 h-14 bg-amber-50 text-amber-600 rounded-full flex items-center justify-center mx-auto shadow-xs">
-              <ShieldAlert className="w-7 h-7" />
-            </div>
-
-            <div>
-              <h3 className="text-lg font-extrabold text-gray-950">Full-Screen Mode Required</h3>
-              <p className="text-xs sm:text-sm text-gray-500 mt-2 leading-relaxed">
-                To prevent unfair advantages and maintain proctoring integrity, this assessment must be completed in active full-screen mode.
-              </p>
-            </div>
-
-            <div className="p-3.5 bg-amber-50/70 border border-amber-200 rounded-2xl text-[11px] font-semibold text-amber-800 text-left flex items-start gap-2.5">
-              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-              <span>
-                Exiting full screen or navigating away from this window is logged and will be flagged in your evaluation report.
-              </span>
-            </div>
-
-            <Button
-              type="button"
-              variant="primary"
-              size="lg"
-              className="w-full"
-              onClick={requestFullscreenMode}
-              icon={<Maximize className="w-4 h-4" />}
-            >
-              Enter Full Screen Mode
-            </Button>
+        <div role="dialog" aria-modal="true" aria-label="Go back to full screen" className="fixed inset-0 z-50 flex items-center justify-center bg-gray-950/60 p-4 backdrop-blur-md">
+          <div className="w-full max-w-md rounded-2xl bg-white p-7 shadow-raised">
+            <h2 className="text-xl font-bold text-gray-950">Go back to full screen</h2>
+            <p className="mt-2 text-[15px] leading-relaxed text-gray-700">This test runs in full screen. The time keeps running, and your interviewer sees how often you leave this page.</p>
+            <Button size="lg" className="mt-5 w-full" onClick={requestFullscreenMode} icon={<Maximize className="h-4 w-4" aria-hidden="true" />}>Continue in full screen</Button>
             {fullscreenBlocked && (
-              <button
-                type="button"
-                onClick={() => setShowFullscreenOverlay(false)}
-                className="text-xs font-semibold text-gray-500 underline cursor-pointer"
-              >
-                Your browser blocked full screen. Continue without it
-              </button>
+              <Button variant="ghost" className="mt-2 w-full whitespace-normal" onClick={() => setShowFullscreenOverlay(false)}>Your browser blocked it. Continue without full screen</Button>
             )}
           </div>
         </div>
       )}
 
       {submitting && (
-        <div className="fixed inset-0 z-[70] bg-white/90 flex items-center justify-center p-4 text-center text-sm text-gray-600 font-medium">
-          <div>
-            <div className="animate-spin w-7 h-7 border-3 border-[#12C9C0] border-t-transparent rounded-full mx-auto mb-3" />
-            Submitting your test. Please do not close this window.
-          </div>
+        <div role="status" className="fixed inset-0 z-[70] flex items-center justify-center gap-3 bg-white p-6 text-gray-800">
+          <Spinner className="h-5 w-5" /> Submitting your test. Please keep this page open.
         </div>
       )}
 
-      {/* Submit Confirmation Modal */}
       <Modal
         isOpen={showSubmitModal}
         onClose={() => setShowSubmitModal(false)}
-        title="Review &amp; Submit"
+        title="Your answers"
         footer={
           <>
-            <Button variant="outline" onClick={() => setShowSubmitModal(false)}>
-              Back to Test
-            </Button>
-            <Button variant="primary" onClick={handleSubmitFinal} isLoading={submitting}>
-              Submit Test Now
-            </Button>
+            <Button variant="outline" onClick={() => setShowSubmitModal(false)}>Keep working</Button>
+            <Button onClick={handleSubmitFinal} isLoading={submitting}>Submit test</Button>
           </>
         }
       >
-        <div className="space-y-4">
-          <p className="text-xs sm:text-sm text-gray-700 leading-relaxed font-medium">
-            You have answered <strong className="text-gray-950 font-bold">{answeredCount}</strong> out of{' '}
-            <strong className="text-gray-950 font-bold">{questions.length}</strong> questions.
+        <div className="space-y-5">
+          {submitError && <ErrorNote>{submitError}</ErrorNote>}
+          <p className="text-[15px] leading-relaxed text-gray-800">
+            {answeredCount === questions.length ? 'You answered every question.' : `${questions.length - answeredCount} of ${questions.length} questions have no answer yet. Tap a white number to go to it.`} After you submit, you cannot change anything.
           </p>
-          {answeredCount < questions.length && (
-            <div className="p-3.5 bg-amber-50 border border-amber-200 text-amber-800 text-xs rounded-2xl font-medium flex items-start gap-2.5">
-              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-              <span>
-                You have {questions.length - answeredCount} unanswered question(s), shown in amber. Click a number to go to that question.
-              </span>
-            </div>
-          )}
-          <div className="flex flex-wrap gap-1.5">
-            {questions.map((q, i) => (
-              <button
-                key={q.id}
-                type="button"
-                onClick={() => goToQuestion(i)}
-                aria-label={`Go to question ${i + 1}, ${isAnswered(q) ? 'answered' : 'not answered'}`}
-                className={`w-9 h-9 rounded-lg border text-xs font-bold cursor-pointer ${
-                  isAnswered(q) ? 'bg-[#E6FAF8] border-teal-200 text-[#0F9688]' : 'bg-amber-50 border-amber-300 text-amber-800'
-                } ${i === currentIndex ? 'ring-2 ring-[#081B3A]' : ''}`}
-              >
-                {i + 1}
-              </button>
-            ))}
-          </div>
-          {submitError && (
-            <div className="p-3.5 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-2xl font-medium">{submitError}</div>
-          )}
-          <p className="text-xs text-gray-400">You cannot change your answers after submitting.</p>
+          {nav}
         </div>
       </Modal>
     </div>

@@ -48,11 +48,11 @@ export const FormulaPatternList: React.FC<FormulaPatternListProps> = ({
   };
 
   return (
-    <div className="space-y-3 bg-gray-50 p-4 rounded-md border border-gray-200">
-      <div className="flex items-center justify-between">
-        <label className="text-xs font-semibold text-gray-700">Acceptable Formula Patterns</label>
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div><p className="text-sm font-medium text-gray-800">Accepted formulas</p><p className="text-sm text-gray-500">Other formulas that give the same result on the sample sheet are accepted too.</p></div>
         <Button type="button" variant="outline" size="sm" onClick={addPattern} icon={<Plus className="w-3.5 h-3.5" />}>
-          Add Pattern
+          Add formula
         </Button>
       </div>
       <div className="space-y-2">
@@ -62,13 +62,14 @@ export const FormulaPatternList: React.FC<FormulaPatternListProps> = ({
               value={pat}
               onChange={(e) => updatePattern(idx, e.target.value)}
               placeholder="e.g. =SUM(B2:B10) or VLOOKUP(A2, B2:D10, 2, FALSE)"
-              className="font-mono text-xs"
+              className="font-mono"
             />
             {patterns.length > 1 && (
               <button
                 type="button"
                 onClick={() => removePattern(idx)}
-                className="text-gray-400 hover:text-red-500 p-1"
+                aria-label="Remove"
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-gray-500 hover:bg-wrong-tint hover:text-wrong active:bg-gray-200"
               >
                 <Trash2 className="w-4 h-4" />
               </button>
@@ -76,9 +77,6 @@ export const FormulaPatternList: React.FC<FormulaPatternListProps> = ({
           </div>
         ))}
       </div>
-      <p className="text-[11px] text-gray-500">
-        Include common variations (e.g. with and without leading `=` sign, uppercase/lowercase function names, alternate parameter spacing).
-      </p>
     </div>
   );
 };

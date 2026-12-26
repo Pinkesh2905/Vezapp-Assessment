@@ -1,5 +1,6 @@
 import React from 'react';
 import { clsx } from 'clsx';
+import { Spinner } from './States';
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: 'primary' | 'secondary' | 'outline' | 'danger' | 'ghost';
@@ -7,6 +8,31 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   isLoading?: boolean;
   icon?: React.ReactNode;
 }
+
+const VARIANTS = {
+  primary: 'button-main bg-brand text-white border-transparent font-bold',
+  secondary: 'bg-gray-100 text-gray-900 border-gray-100 not-disabled:hover:bg-gray-200 not-disabled:active:bg-gray-300',
+  outline: 'bg-white text-gray-900 border-gray-300 not-disabled:hover:border-brand not-disabled:hover:bg-brand-tint not-disabled:active:bg-gray-100',
+  danger: 'bg-white text-wrong border-gray-300 not-disabled:hover:border-wrong not-disabled:active:bg-wrong-tint',
+  ghost: 'bg-transparent text-brand border-transparent not-disabled:hover:bg-brand-tint not-disabled:active:bg-gray-200',
+};
+
+// 44px high on touch screens, a little lower with a mouse
+const SIZES = {
+  sm: 'px-3 text-sm gap-1.5 min-h-11 lg:min-h-9',
+  md: 'px-4 text-sm gap-2 min-h-11 lg:min-h-10',
+  lg: 'px-5 text-base gap-2 min-h-12',
+};
+
+/** Classes of a button, for links that look like one: <Link className={buttonClass('outline')}> */
+export const buttonClass = (variant: keyof typeof VARIANTS = 'primary', size: keyof typeof SIZES = 'md', className?: string) =>
+  clsx(
+    'inline-flex items-center justify-center rounded-md border font-semibold whitespace-nowrap select-none transition-[color,background-color,border-color,box-shadow,transform] duration-150 active:scale-[0.98]',
+    'disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400 disabled:border-gray-200 disabled:scale-100',
+    VARIANTS[variant],
+    SIZES[size],
+    className
+  );
 
 export const Button: React.FC<ButtonProps> = ({
   children,
@@ -16,61 +42,11 @@ export const Button: React.FC<ButtonProps> = ({
   icon,
   className,
   disabled,
+  type = 'button',
   ...props
-}) => {
-  const baseStyle =
-    'inline-flex items-center justify-center font-bold transition-all rounded-xl sm:rounded-2xl focus:outline-none focus:ring-4 disabled:opacity-50 disabled:cursor-not-allowed select-none cursor-pointer active:scale-[0.98]';
-
-  const variants = {
-    primary:
-      'bg-gradient-to-r from-[#12c5bb] to-[#10b8b2] hover:from-[#0fb5ab] hover:to-[#0ea49e] text-white shadow-[0_4px_16px_rgba(18,197,187,0.22)] focus:ring-[#12C9C0]/20 hover:shadow-[0_6px_22px_rgba(18,197,187,0.3)]',
-    secondary:
-      'bg-gray-100 hover:bg-gray-200 text-gray-800 focus:ring-gray-300',
-    outline:
-      'border border-gray-200 bg-white hover:bg-gray-50 hover:border-gray-300 text-gray-700 shadow-2xs focus:ring-[#12C9C0]/15',
-    danger:
-      'bg-rose-600 hover:bg-rose-700 text-white shadow-sm focus:ring-rose-500/20',
-    ghost:
-      'bg-transparent hover:bg-gray-100/80 text-gray-700 focus:ring-gray-300',
-  };
-
-  const sizes = {
-    sm: 'px-3 py-2 sm:py-1.5 text-xs gap-1.5 min-h-[44px] sm:min-h-[36px]',
-    md: 'px-4 py-2.5 text-xs sm:text-sm gap-2 min-h-[44px]',
-    lg: 'px-5 py-3 text-sm sm:text-base gap-2.5 min-h-[50px]',
-  };
-
-  return (
-    <button
-      className={clsx(baseStyle, variants[variant], sizes[size], className)}
-      disabled={disabled || isLoading}
-      {...props}
-    >
-      {isLoading ? (
-        <svg
-          className="animate-spin h-4 w-4 text-current shrink-0"
-          xmlns="http://www.w3.org/2000/svg"
-          fill="none"
-          viewBox="0 0 24 24"
-        >
-          <circle
-            className="opacity-25"
-            cx="12"
-            cy="12"
-            r="10"
-            stroke="currentColor"
-            strokeWidth="4"
-          />
-          <path
-            className="opacity-75"
-            fill="currentColor"
-            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-          />
-        </svg>
-      ) : (
-        icon
-      )}
-      {children}
-    </button>
-  );
-};
+}) => (
+  <button type={type} className={buttonClass(variant, size, className)} disabled={disabled || isLoading} aria-busy={isLoading} {...props}>
+    {isLoading ? <Spinner /> : icon}
+    {children}
+  </button>
+);

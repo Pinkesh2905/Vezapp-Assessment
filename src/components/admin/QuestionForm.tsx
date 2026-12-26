@@ -1,16 +1,18 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Button } from '@/components/ui/Button';
+import { Button, buttonClass } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { Textarea } from '@/components/ui/Textarea';
+import { ErrorNote, PageHeader } from '@/components/ui/States';
 import { ExpectedResultEditor } from './ExpectedResultEditor';
 import { SampleGridEditor } from './SampleGridEditor';
 import { FormulaPatternList } from './FormulaPatternList';
 import { CATEGORIES } from '@/config/categories';
-import { Plus, Trash2, ArrowLeft, Save } from 'lucide-react';
+import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
 
 interface QuestionFormProps {
   initialData?: any;
@@ -130,56 +132,30 @@ export const QuestionForm: React.FC<QuestionFormProps> = ({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6 max-w-4xl mx-auto">
-      <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => router.back()}
-          className="w-full sm:w-auto justify-start"
-          icon={<ArrowLeft className="w-4 h-4" />}
-        >
-          Back to Question Bank
-        </Button>
-        <Button
-          type="submit"
-          isLoading={loading}
-          className="w-full sm:w-auto justify-center"
-          icon={<Save className="w-4 h-4" />}
-        >
-          {isEdit ? 'Update Question' : 'Create Question'}
-        </Button>
-      </div>
+    <form onSubmit={handleSubmit} className="mx-auto max-w-4xl">
+      <Link href="/admin/questions" className={buttonClass('ghost', 'sm', '-ml-3 mb-2')}><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Questions</Link>
+      <PageHeader title={isEdit ? 'Edit question' : 'New question'} />
 
-      {error && (
-        <div className="p-4 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-2xl font-semibold flex items-center gap-2">
-          <span>⚠️</span>
-          <span>{error}</span>
-        </div>
-      )}
-
-      {/* Primary Classification Card */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5 bg-white p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-gray-100/90 shadow-[0_2px_16px_rgba(0,0,0,0.02)]">
+      <div className="panel mb-5 grid gap-5 p-4 sm:p-6 md:grid-cols-3">
         <Select
-          label="Category"
+          label="Section"
           value={category}
           onChange={(e) => handleCategoryChange(e.target.value)}
           options={CATEGORIES.map((c) => ({ label: c.label, value: c.id }))}
         />
 
         <Select
-          label="Question Type"
+          label="Type"
           value={questionType}
           onChange={(e) => setQuestionType(e.target.value)}
           options={
             category === 'mysql_practical'
-              ? [{ label: 'SQL Query Writing', value: 'sql_query' }]
+              ? [{ label: 'SQL query', value: 'sql_query' }]
               : category === 'excel_formula'
-              ? [{ label: 'Formula Writing', value: 'formula' }]
+              ? [{ label: 'Formula', value: 'formula' }]
               : [
-                  { label: 'Multiple Choice (MCQ)', value: 'mcq' },
-                  { label: 'Short Text Answer (Manual Grade)', value: 'short_answer' },
+                  { label: 'Choice (marked automatically)', value: 'mcq' },
+                  { label: 'Written (you give the mark)', value: 'short_answer' },
                 ]
           }
         />
@@ -196,14 +172,12 @@ export const QuestionForm: React.FC<QuestionFormProps> = ({
         />
       </div>
 
-      {/* Main Details Card */}
-      <div className="bg-white p-6 sm:p-7 rounded-3xl border border-gray-100/90 shadow-[0_2px_16px_rgba(0,0,0,0.02)] space-y-5">
+      <div className="panel space-y-5 p-4 sm:p-6">
         <Textarea
-          label="Question Prompt / Problem Description"
+          label="Question"
           value={questionText}
           onChange={(e) => setQuestionText(e.target.value)}
-          placeholder="Enter the full question text or instructions for the candidate..."
-          rows={4}
+                    rows={4}
           required
         />
 
@@ -211,9 +185,9 @@ export const QuestionForm: React.FC<QuestionFormProps> = ({
         {questionType === 'mcq' && (
           <div className="space-y-4 pt-2">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-bold text-gray-800">Options (MCQ)</label>
+              <p className="text-sm font-medium text-gray-800">Options. Mark the correct one.</p>
               <Button type="button" variant="outline" size="sm" onClick={handleAddOption} icon={<Plus className="w-3.5 h-3.5" />}>
-                Add Option
+                Add option
               </Button>
             </div>
             <div className="space-y-2.5">
@@ -224,8 +198,8 @@ export const QuestionForm: React.FC<QuestionFormProps> = ({
                     name="correctOptionRadio"
                     checked={correctAnswer === opt}
                     onChange={() => setCorrectAnswer(opt)}
-                    className="h-4 w-4 text-[#12C9C0] focus:ring-[#12C9C0] cursor-pointer"
-                    title="Mark as correct answer"
+                    className="h-5 w-5 shrink-0"
+                    aria-label={`Option ${idx + 1} is correct`}
                   />
                   <div className="flex-1">
                     <Input
@@ -239,7 +213,7 @@ export const QuestionForm: React.FC<QuestionFormProps> = ({
                       type="button"
                       aria-label={`Remove option ${idx + 1}`}
                       onClick={() => handleRemoveOption(idx)}
-                      className="w-8 h-8 rounded-xl hover:bg-rose-50 text-gray-400 hover:text-rose-600 flex items-center justify-center transition-colors cursor-pointer"
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-gray-500 hover:bg-wrong-tint hover:text-wrong active:bg-gray-200"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -247,19 +221,16 @@ export const QuestionForm: React.FC<QuestionFormProps> = ({
                 </div>
               ))}
             </div>
-            <p className="text-xs text-gray-400 font-medium">
-              Select the radio button next to the option that represents the correct answer.
-            </p>
           </div>
         )}
 
         {/* Short Answer Fields */}
         {questionType === 'short_answer' && (
           <Textarea
-            label="Sample Ideal / Reference Answer (for HR Manual Grading)"
+            label="What a good answer says"
             value={correctAnswer}
             onChange={(e) => setCorrectAnswer(e.target.value)}
-            placeholder="Enter key concepts or sample answer the interviewer will use when evaluating candidate responses..."
+            helperText="Shown to you when you grade this question. Candidates never see it."
             rows={3}
           />
         )}
@@ -269,21 +240,21 @@ export const QuestionForm: React.FC<QuestionFormProps> = ({
           <div className="space-y-5 pt-2">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <Select
-                label="Expected SQL Statement Type"
+                label="Kind of query"
                 value={expectedStatementType}
                 onChange={(e) => setExpectedStatementType(e.target.value)}
                 options={[
-                  { label: 'SELECT (Query & Return Data)', value: 'select' },
-                  { label: 'INSERT (Insert Row & Verify)', value: 'insert' },
-                  { label: 'UPDATE (Update Rows & Verify)', value: 'update' },
-                  { label: 'DELETE (Delete Rows & Verify)', value: 'delete' },
-                  { label: 'CREATE TABLE (DDL Schema Definition)', value: 'create' },
-                  { label: 'ALTER TABLE (Modify Table Structure)', value: 'alter' },
+                  { label: 'SELECT', value: 'select' },
+                  { label: 'INSERT', value: 'insert' },
+                  { label: 'UPDATE', value: 'update' },
+                  { label: 'DELETE', value: 'delete' },
+                  { label: 'CREATE TABLE', value: 'create' },
+                  { label: 'ALTER TABLE', value: 'alter' },
                 ]}
               />
 
               <Textarea
-                label="Schema Reference (Tables & Columns shown to candidate)"
+                label="Tables shown to the candidate"
                 value={schemaReference}
                 onChange={(e) => setSchemaReference(e.target.value)}
                 placeholder="employees(emp_id, emp_name, department, salary, join_date)"
@@ -293,19 +264,15 @@ export const QuestionForm: React.FC<QuestionFormProps> = ({
 
             {/* DML Verification Query */}
             {['insert', 'update', 'delete'].includes(expectedStatementType) && (
-              <div className="bg-amber-50/70 border border-amber-200 p-5 rounded-2xl space-y-3">
-                <label className="block text-xs font-bold text-amber-900">
-                  Verification SELECT Query (Executed against candidate&apos;s modified clone to verify DML changes)
-                </label>
+              <div className="space-y-3">
                 <Input
+                  label="Check query"
+                  helperText="Runs after the candidate's query. Its result is compared with the expected result below."
                   value={verificationQuery}
                   onChange={(e) => setVerificationQuery(e.target.value)}
                   placeholder="e.g. SELECT * FROM employees WHERE department = 'Marketing';"
-                  className="font-mono text-xs"
+                  className="font-mono"
                 />
-                <p className="text-xs text-amber-800">
-                  The system will run the candidate&apos;s INSERT/UPDATE/DELETE query, then execute this verification query to confirm the expected rows and values.
-                </p>
               </div>
             )}
 
@@ -315,16 +282,16 @@ export const QuestionForm: React.FC<QuestionFormProps> = ({
                 <ExpectedResultEditor value={expectedResultSet} onChange={setExpectedResultSet} />
 
                 {expectedStatementType === 'select' && (
-                  <div className="flex items-center gap-2.5 pt-1">
+                  <div className="flex min-h-11 items-center gap-2.5">
                     <input
                       type="checkbox"
                       id="orderSensitive"
                       checked={orderSensitive}
                       onChange={(e) => setOrderSensitive(e.target.checked)}
-                      className="h-4 w-4 text-[#12C9C0] rounded border-gray-300 focus:ring-[#12C9C0] cursor-pointer"
+                      className="h-5 w-5 shrink-0"
                     />
-                    <label htmlFor="orderSensitive" className="text-xs font-bold text-gray-700 cursor-pointer">
-                      Order-sensitive row comparison (Check if question explicitly asks for ORDER BY)
+                    <label htmlFor="orderSensitive" className="text-sm text-gray-800">
+                      Rows must be in this order (the question asks for sorting)
                     </label>
                   </div>
                 )}
@@ -333,20 +300,16 @@ export const QuestionForm: React.FC<QuestionFormProps> = ({
 
             {/* DDL Schema Specification */}
             {['create', 'alter'].includes(expectedStatementType) && (
-              <div className="space-y-2.5 bg-gray-50 p-5 rounded-2xl border border-gray-200">
-                <label className="text-xs font-bold text-gray-700">
-                  Expected Schema Definition (Column Names &amp; Types to verify via PRAGMA)
-                </label>
+              <div className="space-y-3">
                 <Textarea
+                  label="Expected columns"
+                  helperText="A JSON list of columns. Leave it empty to accept any query that runs."
                   value={expectedSchema}
                   onChange={(e) => setExpectedSchema(e.target.value)}
                   placeholder='[{"name":"id","type":"INTEGER"},{"name":"title","type":"TEXT"}]'
                   rows={3}
-                  className="font-mono text-xs"
+                  className="font-mono"
                 />
-                <p className="text-xs text-gray-400">
-                  Enter JSON array of column definitions or leave blank for basic execution verification.
-                </p>
               </div>
             )}
           </div>
@@ -361,13 +324,16 @@ export const QuestionForm: React.FC<QuestionFormProps> = ({
         )}
 
         <Textarea
-          label="Explanation / Grading Guidance (Optional - shown in candidate detailed report)"
+          label="Explanation (optional)"
           value={explanation}
           onChange={(e) => setExplanation(e.target.value)}
-          placeholder="Detailed explanation of the solution..."
+          helperText="Shown to you in the candidate's report"
           rows={2}
         />
       </div>
+
+      {error && <ErrorNote className="mt-5">{error}</ErrorNote>}
+      <Button type="submit" isLoading={loading} className="mt-5 max-sm:w-full">{isEdit ? 'Save changes' : 'Add question'}</Button>
     </form>
   );
 };

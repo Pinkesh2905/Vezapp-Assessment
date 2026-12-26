@@ -1,287 +1,216 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Button } from '@/components/ui/Button';
+import { Button, buttonClass } from '@/components/ui/Button';
+import { StatusBadge } from '@/components/ui/Badge';
 import { Input } from '@/components/ui/Input';
-import { Table } from '@/components/ui/Table';
-import { Badge } from '@/components/ui/Badge';
-import { SectionChips } from '@/components/admin/SectionChips';
-import { Clock, FileText, ArrowUpDown, AlertTriangle } from 'lucide-react';
+import { Select } from '@/components/ui/Select';
+import { Empty, ErrorNote, Loading, PageHeader } from '@/components/ui/States';
+import { ScoreBar, ScoreLegend, VerdictText } from '@/components/admin/Performance';
+import { marks, type Performance } from '@/lib/performance';
 
-export default function ResultsDashboardPage() {
-  const [results, setResults] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [sortBy, setSortBy] = useState<'date' | 'score'>('date');
+interface Result {
+  id: string;
+  candidateName: string;
+  candidateEmail: string | null;
+  roleAppliedFor: string | null;
+  templateId: string;
+  templateName: string;
+  timeLimitMinutes: number;
+  status: string;
+  createdAt: string;
+  timeTakenMinutes: number;
+  tabSwitchCount: number;
+  performance: Performance;
+}
 
-  const fetchResults = async () => {
-    setLoading(true);
-    try {
-      const params = new URLSearchParams();
-      if (statusFilter !== 'all') params.append('status', statusFilter);
+const LeftPage: React.FC<{ count: number }> = ({ count }) =>
+  count > 0 ? <span className="font-semibold text-half">{count} {count === 1 ? 'time' : 'times'}</span> : <span className="text-gray-500">Never</span>;
 
-      const res = await fetch(`/api/results?${params.toString()}`);
-      const data = await res.json();
-      if (data.success) setResults(data.results);
-    } catch (err) {
-      console.error('Failed to fetch results:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchResults();
-  }, [statusFilter]);
-
-  const filteredResults = results
-    .filter((r) => {
-      if (!searchTerm) return true;
-      const term = searchTerm.toLowerCase();
-      return (
-        r.candidateName.toLowerCase().includes(term) ||
-        (r.candidateEmail && r.candidateEmail.toLowerCase().includes(term)) ||
-        r.templateName.toLowerCase().includes(term)
-      );
-    })
-    .sort((a, b) => {
-      if (sortBy === 'score') return b.scorePercentage - a.scorePercentage;
-      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-    });
-
-  const getScoreBadge = (pct: number, status: string) => {
-    if (status !== 'completed') {
-      return <Badge variant="gray">--</Badge>;
-    }
-    if (pct >= 80) return <Badge variant="teal" size="md">🌟 {pct}%</Badge>;
-    if (pct >= 60) return <Badge variant="green" size="md">{pct}%</Badge>;
-    if (pct >= 40) return <Badge variant="amber" size="md">{pct}%</Badge>;
-    return <Badge variant="red" size="md">{pct}%</Badge>;
-  };
+/** Everyone who took the same test, best score first. Only then is comparing them fair. */
+const TestGroup: React.FC<{ rows: Result[] }> = ({ rows }) => {
+  const { templateName, timeLimitMinutes, performance } = rows[0];
+  const place = (r: Result) => rows.findIndex((x) => x.performance.earned === r.performance.earned) + 1;
+  const sections = performance.sections;
 
   return (
-    <div className="space-y-8 max-w-7xl mx-auto">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-950 tracking-tight">
-            Assessment Results Dashboard
-          </h1>
-          <p className="text-xs sm:text-sm text-gray-500 font-normal mt-1">
-            Review candidate scores, section-wise breakdown, time spent, and audit flags.
-          </p>
-        </div>
+    <section className="mb-10">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 className="text-lg font-bold text-gray-950">{templateName}</h2>
+        <p className="text-sm text-gray-500">
+          {performance.total} questions, {timeLimitMinutes} minutes, {rows.length} finished
+        </p>
       </div>
 
-      {/* Filter and Search Bar */}
-      <div className="bg-white rounded-3xl border border-gray-100/90 shadow-[0_2px_16px_rgba(0,0,0,0.02)] p-4 sm:p-5">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex flex-wrap gap-1.5 overflow-x-auto pb-1 max-w-full">
-            {['all', 'completed', 'in_progress', 'not_started'].map((st) => (
-              <button
-                key={st}
-                onClick={() => setStatusFilter(st)}
-                className={`px-3.5 py-2 text-xs font-bold rounded-xl sm:rounded-2xl capitalize transition-all cursor-pointer ${
-                  statusFilter === st
-                    ? 'bg-gradient-to-r from-[#12c5bb] to-[#10b8b2] text-white shadow-[0_4px_14px_rgba(18,197,187,0.25)]'
-                    : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-                }`}
-              >
-                {st.replace('_', ' ')}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3 w-full md:w-auto">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setSortBy(sortBy === 'date' ? 'score' : 'date')}
-              className="w-full sm:w-auto justify-between sm:justify-center"
-              icon={<ArrowUpDown className="w-3.5 h-3.5 text-gray-500" />}
-            >
-              Sort: <strong className="ml-1 capitalize text-gray-900">{sortBy}</strong>
-            </Button>
-
-            <div className="w-full sm:w-60">
-              <Input
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search candidate..."
-                className="text-xs !min-h-[40px]"
-              />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Content: Mobile Stacked Cards (<md) vs Desktop Table (>=md) */}
-      {loading ? (
-        <div className="p-16 text-center text-sm text-gray-400 bg-white rounded-3xl border border-gray-100/90 shadow-[0_4px_24px_rgba(0,0,0,0.02)]">
-          <div className="animate-spin w-6 h-6 border-2 border-[#12C9C0] border-t-transparent rounded-full mx-auto mb-3" />
-          Loading candidate assessment results...
-        </div>
-      ) : filteredResults.length === 0 ? (
-        <div className="p-12 text-center text-sm text-gray-400 bg-white rounded-3xl border border-gray-100/90 shadow-[0_4px_24px_rgba(0,0,0,0.02)]">
-          No assessment records found matching your filters.
-        </div>
-      ) : (
-        <>
-          {/* Mobile Stacked Cards View (<md) */}
-          <div className="space-y-3.5 block md:hidden">
-            {filteredResults.map((r) => (
-              <div
-                key={r.id}
-                className="bg-white rounded-2xl border border-gray-100/90 shadow-[0_2px_14px_rgba(0,0,0,0.03)] p-4 space-y-3"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-sm font-bold text-gray-900 truncate">{r.candidateName}</p>
-                    {r.candidateEmail && (
-                      <p className="text-xs text-gray-400 font-medium truncate">{r.candidateEmail}</p>
-                    )}
-                    <p className="text-[11px] text-gray-500 font-medium mt-0.5">
-                      {r.roleAppliedFor || 'Data Analyst'} • <span className="font-bold text-gray-700">{r.templateName}</span>
-                    </p>
-                  </div>
-
-                  <div className="flex flex-col items-end gap-1 shrink-0">
-                    {getScoreBadge(r.scorePercentage, r.status)}
-                    <span className="text-[10.5px] text-gray-400 font-mono">
-                      {r.status === 'completed' ? `${r.passedCount}/${r.totalQuestions}` : r.status.replace('_', ' ')}
-                    </span>
-                    {r.pendingReviewCount > 0 && (
-                      <span className="text-[10px] text-amber-800 font-bold">{r.pendingReviewCount} pending review</span>
-                    )}
-                  </div>
-                </div>
-
-                {/* Section breakdown badges */}
-                {r.status === 'completed' && (
-                  <div className="p-2.5 bg-[#F8FBFC] rounded-xl border border-gray-100 space-y-1.5">
-                    <div className="flex items-center justify-between text-[11px] text-gray-500 font-semibold">
-                      <span>Section Scores:</span>
-                      {r.timeTakenMinutes > 0 && (
-                        <span className="flex items-center gap-1 font-mono text-gray-600">
-                          <Clock className="w-3 h-3 text-gray-400" />
-                          {r.timeTakenMinutes} mins
-                        </span>
-                      )}
-                    </div>
-                    <SectionChips scores={r.sectionScores} />
-                  </div>
-                )}
-
-                {/* Tab switch warning if any */}
-                {r.tabSwitchCount > 0 && (
-                  <div className="text-[11px] font-bold text-amber-800 bg-amber-50 px-2.5 py-1 rounded-xl border border-amber-200 flex items-center gap-1.5">
-                    <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                    <span>{r.tabSwitchCount} anti-cheat tab switches detected</span>
-                  </div>
-                )}
-
-                <div className="pt-2 border-t border-gray-50">
-                  <Link href={`/admin/candidates/${r.id}`} className="block w-full">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="w-full !min-h-[44px]"
-                      icon={<FileText className="w-3.5 h-3.5 text-gray-600" />}
-                    >
-                      View Detailed Evaluation Report
-                    </Button>
-                  </Link>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* Desktop Table View (>=md) */}
-          <div className="hidden md:block">
-            <Table
-              headers={['Candidate', 'Assigned Test', 'Overall Score', 'Section Scores', 'Time Spent', 'Status', 'Audit Flags', 'Actions']}
-              emptyText="No assessment records found matching your filters."
-            >
-              {filteredResults.map((r) => (
-                <tr key={r.id} className="hover:bg-[#F8FBFC] transition-colors">
-                  <td className="px-5 py-4">
-                    <p className="text-xs sm:text-sm font-bold text-gray-900">{r.candidateName}</p>
-                    {r.candidateEmail && <p className="text-xs text-gray-400 font-medium">{r.candidateEmail}</p>}
-                    <p className="text-[11px] text-gray-400 mt-0.5">{r.roleAppliedFor || 'Data Analyst'}</p>
-                  </td>
-
-                  <td className="px-5 py-4 whitespace-nowrap text-xs text-gray-800 font-bold">
-                    {r.templateName}
-                  </td>
-
-                  <td className="px-5 py-4 whitespace-nowrap">
-                    <div className="flex items-center gap-2">
-                      {getScoreBadge(r.scorePercentage, r.status)}
-                      {r.status === 'completed' && (
-                        <span className="text-[11px] text-gray-400 font-mono font-medium">
-                          ({r.passedCount}/{r.totalQuestions})
-                        </span>
-                      )}
-                    </div>
-                    {r.pendingReviewCount > 0 && (
-                      <span className="inline-block mt-1 text-[10px] text-amber-800 bg-amber-50 px-2 py-0.5 rounded-full font-bold border border-amber-200">
-                        {r.pendingReviewCount} pending review
-                      </span>
-                    )}
-                  </td>
-
-                  <td className="px-5 py-4 text-xs text-gray-600">
-                    {r.status === 'completed' ? (
-                      <SectionChips scores={r.sectionScores} />
-                    ) : (
-                      <span className="text-gray-400 text-xs">--</span>
-                    )}
-                  </td>
-
-                  <td className="px-5 py-4 whitespace-nowrap text-xs text-gray-700 font-medium">
-                    {r.timeTakenMinutes > 0 ? (
-                      <span className="inline-flex items-center gap-1.5 bg-gray-50 px-2.5 py-1 rounded-full border border-gray-100 font-mono text-xs">
-                        <Clock className="w-3.5 h-3.5 text-gray-400" />
-                        {r.timeTakenMinutes} mins
-                      </span>
-                    ) : (
-                      <span className="text-gray-400">--</span>
-                    )}
-                  </td>
-
-                  <td className="px-5 py-4 whitespace-nowrap">
-                    {r.status === 'completed' ? (
-                      <Badge variant="teal" size="sm">Completed</Badge>
-                    ) : r.status === 'in_progress' ? (
-                      <Badge variant="amber" size="sm">In Progress</Badge>
-                    ) : (
-                      <Badge variant="gray" size="sm">Not Started</Badge>
-                    )}
-                  </td>
-
-                  <td className="px-5 py-4 whitespace-nowrap text-xs">
-                    {r.tabSwitchCount > 0 ? (
-                      <span className="inline-flex items-center gap-1.5 text-amber-800 bg-amber-50 px-2.5 py-1 rounded-full text-[11px] font-bold border border-amber-200">
-                        <AlertTriangle className="w-3 h-3 text-amber-600" /> {r.tabSwitchCount} tab switches
-                      </span>
-                    ) : (
-                      <span className="text-gray-400 font-medium text-xs">None</span>
-                    )}
-                  </td>
-
-                  <td className="px-5 py-4 whitespace-nowrap">
-                    <Link href={`/admin/candidates/${r.id}`}>
-                      <Button variant="outline" size="sm" icon={<FileText className="w-3.5 h-3.5 text-gray-600" />}>
-                        View Report
-                      </Button>
-                    </Link>
-                  </td>
-                </tr>
+      {/* Wide screens: one row per candidate, sections line up for comparing */}
+      <div className="panel max-xl:hidden">
+        <table className="w-full table-fixed border-collapse text-sm">
+          <thead>
+            <tr className="border-b border-gray-200 text-left text-xs text-gray-500 [&>th]:px-2 [&>th]:py-2.5 [&>th]:font-medium">
+              <th className="w-10 !pl-4">#</th>
+              <th className="w-[19%]">Candidate</th>
+              <th className="w-[17%]">Score</th>
+              {sections.map((s) => (
+                <th key={s.id} title={s.label}>{s.short}</th>
               ))}
-            </Table>
+              <th className="w-20">Time</th>
+              <th className="w-24">Left the page</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-100">
+            {rows.map((r) => (
+              <tr key={r.id} className="relative hover:bg-gray-50 active:bg-gray-100 [&>td]:px-2 [&>td]:py-3.5 [&>td]:align-top">
+                <td className="!pl-4 font-semibold text-gray-500">{place(r)}</td>
+                <td>
+                  <Link href={`/admin/candidates/${r.id}`} className="font-semibold text-gray-950 break-words after:absolute after:inset-0">
+                    {r.candidateName}
+                  </Link>
+                  {r.roleAppliedFor && <span className="block text-gray-500">{r.roleAppliedFor}</span>}
+                </td>
+                <td className="!pr-5">
+                  <span className="mb-1.5 flex items-baseline gap-2">
+                    <span className="text-xl font-bold leading-none text-gray-950">{r.performance.percent}%</span>
+                    <VerdictText percent={r.performance.percent} />
+                  </span>
+                  <ScoreBar tally={r.performance} label="Total score" />
+                  {r.performance.toGrade > 0 && <span className="mt-1.5 block text-xs text-half">{r.performance.toGrade} to grade, up to {r.performance.bestPercent}%</span>}
+                </td>
+                {sections.map((s) => {
+                  const mine = r.performance.sections.find((x) => x.id === s.id) ?? s;
+                  return (
+                    <td key={s.id}>
+                      <span className="mb-1.5 block font-medium leading-5 text-gray-900">{marks(mine.earned)}/{mine.total}</span>
+                      <ScoreBar tally={mine} label={s.label} size="sm" />
+                    </td>
+                  );
+                })}
+                <td className="text-gray-700">{r.timeTakenMinutes} min</td>
+                <td><LeftPage count={r.tabSwitchCount} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Phones and tablets: one block per candidate */}
+      <ol className="grid gap-3 md:grid-cols-2 xl:hidden">
+        {rows.map((r) => (
+          <li key={r.id} className="panel relative p-4 active:bg-gray-50">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <Link href={`/admin/candidates/${r.id}`} className="font-semibold text-gray-950 break-words after:absolute after:inset-0">
+                  {place(r)}. {r.candidateName}
+                </Link>
+                {r.roleAppliedFor && <p className="text-sm text-gray-500">{r.roleAppliedFor}</p>}
+              </div>
+              <div className="shrink-0 text-right">
+                <p className="text-2xl font-bold leading-7 text-gray-950">{r.performance.percent}%</p>
+                <VerdictText percent={r.performance.percent} className="text-sm" />
+              </div>
+            </div>
+            <div className="mt-3"><ScoreBar tally={r.performance} label="Total score" /></div>
+            {r.performance.toGrade > 0 && <p className="mt-2 text-sm text-half">{r.performance.toGrade} to grade, up to {r.performance.bestPercent}%</p>}
+            <dl className="mt-4 grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-2 text-sm">
+              {r.performance.sections.map((s) => (
+                <React.Fragment key={s.id}>
+                  <dt className="text-gray-600">{s.short}</dt>
+                  <dd><ScoreBar tally={s} label={s.label} size="sm" /></dd>
+                  <dd className="text-right font-medium text-gray-900">{marks(s.earned)}/{s.total}</dd>
+                </React.Fragment>
+              ))}
+            </dl>
+            <p className="mt-4 flex flex-wrap gap-x-5 text-sm text-gray-500">
+              <span>Time <span className="text-gray-800">{r.timeTakenMinutes} min</span></span>
+              <span>Left the page <LeftPage count={r.tabSwitchCount} /></span>
+            </p>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+};
+
+export default function ResultsPage() {
+  const [results, setResults] = useState<Result[] | null>(null);
+  const [error, setError] = useState('');
+  const [search, setSearch] = useState('');
+  const [test, setTest] = useState('all');
+
+  const load = useCallback(async () => {
+    try {
+      const data = await fetch('/api/results').then((r) => r.json());
+      if (!data.success) throw new Error();
+      setError('');
+      setResults(data.results);
+    } catch {
+      setError('Could not load the results. Check your internet and try again.');
+    }
+  }, []);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- first load from the server
+    load();
+  }, [load]);
+
+  const term = search.trim().toLowerCase();
+  const shown = (results ?? []).filter(
+    (r) => (test === 'all' || r.templateId === test) && (!term || `${r.candidateName} ${r.candidateEmail ?? ''}`.toLowerCase().includes(term))
+  );
+  const groups = new Map<string, Result[]>();
+  for (const r of shown.filter((x) => x.status === 'completed')) groups.set(r.templateId, [...(groups.get(r.templateId) ?? []), r]);
+  const unfinished = shown.filter((r) => r.status !== 'completed');
+  const tests = [...new Map((results ?? []).map((r) => [r.templateId, r.templateName]))];
+
+  return (
+    <div className="mx-auto max-w-[1280px]">
+      <PageHeader title="Results" note="Candidates are ranked inside each test, best score first. Open a name to see every answer." />
+
+      {error && (
+        <div className="mb-6 flex flex-wrap items-center gap-3">
+          <ErrorNote>{error}</ErrorNote>
+          <Button variant="outline" onClick={load}>Try again</Button>
+        </div>
+      )}
+      {!results && !error && <Loading label="Loading results" />}
+
+      {results && results.length === 0 && (
+        <Empty title="No results yet" action={<Link href="/admin/candidates" className={buttonClass()}>Create a test link</Link>}>
+          Send a test link to a candidate. The score appears here as soon as the test is submitted.
+        </Empty>
+      )}
+
+      {results && results.length > 0 && (
+        <>
+          <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="sm:w-64"><Input type="search" aria-label="Search by name or email" placeholder="Search by name or email" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+            {tests.length > 1 && (
+              <div className="sm:w-72"><Select aria-label="Test" value={test} onChange={(e) => setTest(e.target.value)} options={[{ value: 'all', label: 'All tests' }, ...tests.map(([value, label]) => ({ value, label }))]} /></div>
+            )}
           </div>
+
+          {groups.size > 0 && <ScoreLegend className="mb-5" />}
+          {[...groups].map(([id, rows]) => (
+            <TestGroup key={id} rows={rows.sort((a, b) => b.performance.earned - a.performance.earned || a.timeTakenMinutes - b.timeTakenMinutes)} />
+          ))}
+          {shown.length === 0 && <Empty title="No candidate matches">Change the search or choose another test.</Empty>}
+
+          {unfinished.length > 0 && (
+            <section>
+              <h2 className="mb-3 text-lg font-bold text-gray-950">Not finished</h2>
+              <ul className="panel divide-y divide-gray-100">
+                {unfinished.map((r) => (
+                  <li key={r.id} className="flex items-center justify-between gap-4 px-4 py-3 text-sm">
+                    <span className="min-w-0">
+                      <span className="block font-semibold text-gray-950 break-words">{r.candidateName}</span>
+                      <span className="block text-gray-500">{r.templateName}</span>
+                    </span>
+                    <StatusBadge status={r.status} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </>
       )}
     </div>

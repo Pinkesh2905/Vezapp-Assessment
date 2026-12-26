@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { mailReady } from '@/lib/mailer';
 import { finalizeOverdueSessions, newAccessCode } from '@/lib/test-session';
 
 export async function GET() {
@@ -9,15 +10,12 @@ export async function GET() {
       orderBy: { createdAt: 'desc' },
       include: {
         testTemplate: {
-          select: { name: true, timeLimitMinutes: true },
-        },
-        responses: {
-          select: { id: true, isAutoGraded: true, autoScore: true, manualScore: true },
+          select: { name: true, timeLimitMinutes: true, _count: { select: { testQuestions: true } } },
         },
       },
     });
 
-    return NextResponse.json({ success: true, sessions });
+    return NextResponse.json({ success: true, sessions, mailReady: mailReady() });
   } catch (error: any) {
     return NextResponse.json(
       { success: false, error: error.message || 'Failed to fetch candidate sessions' },
@@ -30,13 +28,19 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
     const candidateName = String(body.candidateName || '').trim();
-    const { candidateEmail, roleAppliedFor, testTemplateId, expiryDays = 7 } = body;
+    const candidateEmail = String(body.candidateEmail || '').trim();
+    const { roleAppliedFor, testTemplateId, expiryDays = 7 } = body;
 
     if (!candidateName || !testTemplateId) {
       return NextResponse.json(
         { success: false, error: 'Candidate name and test template are required' },
         { status: 400 }
       );
+    }
+
+    // One plain address only, so nobody else can be added to the invitation mail
+    if (candidateEmail && !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(candidateEmail)) {
+      return NextResponse.json({ success: false, error: 'Please check the email address.' }, { status: 400 });
     }
 
     const accessCode = newAccessCode();
@@ -54,7 +58,7 @@ export async function POST(request: Request) {
         status: 'not_started',
       },
       include: {
-        testTemplate: true,
+        testTemplate: { select: { name: true, timeLimitMinutes: true, _count: { select: { testQuestions: true } } } },
       },
     });
 

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { getPerformance } from '@/lib/performance';
 import { finalizeOverdueSessions } from '@/lib/test-session';
 
 export async function GET(
@@ -20,9 +21,7 @@ export async function GET(
             },
           },
         },
-        responses: {
-          include: { question: true },
-        },
+        responses: true,
       },
     });
 
@@ -30,7 +29,18 @@ export async function GET(
       return NextResponse.json({ success: false, error: 'Candidate session not found' }, { status: 404 });
     }
 
-    return NextResponse.json({ success: true, session });
+    // Place among everyone who finished the same test. Equal scores share a place.
+    const questions = session.testTemplate.testQuestions.map((tq) => tq.question);
+    const peers = await db.testSession.findMany({
+      where: { testTemplateId: session.testTemplateId, status: 'completed' },
+      select: {
+        responses: { select: { questionId: true, answer: true, autoScore: true, manualScore: true, needsManualReview: true } },
+      },
+    });
+    const own = getPerformance(questions, session.responses).earned;
+    const better = peers.filter((p) => getPerformance(questions, p.responses).earned > own).length;
+
+    return NextResponse.json({ success: true, session, place: { rank: better + 1, of: peers.length } });
   } catch (error: any) {
     return NextResponse.json(
       { success: false, error: error.message || 'Failed to fetch candidate report' },

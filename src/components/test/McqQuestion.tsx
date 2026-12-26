@@ -1,6 +1,5 @@
-'use client';
-
 import React from 'react';
+import { clsx } from 'clsx';
 import { InlineCode, QuestionText } from './QuestionText';
 
 interface McqQuestionProps {
@@ -10,42 +9,25 @@ interface McqQuestionProps {
   onSelectAnswer: (val: string) => void;
 }
 
-export const McqQuestion: React.FC<McqQuestionProps> = ({
-  questionText,
-  options,
-  selectedAnswer,
-  onSelectAnswer,
-}) => {
-  return (
-    <div className="space-y-6">
-      <QuestionText text={questionText} />
-
-      <div className="space-y-3">
-        {options.map((opt, idx) => {
-          const isSelected = selectedAnswer === opt;
-          return (
-            <label
-              key={idx}
-              className={`flex items-start gap-3 p-4 rounded-lg border text-sm font-medium cursor-pointer transition-all ${
-                isSelected
-                  ? 'bg-[#E6FAF8] border-[#18E6D2] text-gray-900 ring-1 ring-[#18E6D2]'
-                  : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'
-              }`}
-            >
-              <input
-                type="radio"
-                name="mcq-option"
-                checked={isSelected}
-                onChange={() => onSelectAnswer(opt)}
-                className="mt-0.5 h-4 w-4 text-[#18E6D2] focus:ring-[#18E6D2]"
-              />
-              <span className="leading-normal whitespace-pre-line">
-                <InlineCode text={opt} />
-              </span>
-            </label>
-          );
-        })}
-      </div>
+export const McqQuestion: React.FC<McqQuestionProps> = ({ questionText, options, selectedAnswer, onSelectAnswer }) => (
+  <div className="space-y-6">
+    <QuestionText text={questionText} />
+    <div role="radiogroup" aria-label="Choose one answer" className="max-w-3xl space-y-2.5">
+      {options.map((opt, i) => {
+        const chosen = selectedAnswer === opt;
+        return (
+          <label
+            key={i}
+            className={clsx(
+              'flex min-h-14 items-start gap-3 rounded-lg border px-5 py-4 text-[15px] leading-6 transition-colors duration-100 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand',
+              chosen ? 'border-brand bg-brand-tint text-gray-950 ring-1 ring-inset ring-brand' : 'border-gray-200 bg-white text-gray-800 shadow-card hover:border-brand hover:bg-brand-tint/40 active:bg-gray-100'
+            )}
+          >
+            <input type="radio" name="mcq-option" checked={chosen} onChange={() => onSelectAnswer(opt)} className="mt-1 h-4 w-4 shrink-0 focus-visible:outline-none" />
+            <span className="min-w-0 whitespace-pre-line break-words select-none"><InlineCode text={opt} /></span>
+          </label>
+        );
+      })}
     </div>
-  );
-};
+  </div>
+);

@@ -1,43 +1,45 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { clsx } from 'clsx';
 
-interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
+interface FieldInfo {
   label?: string;
   error?: string;
   helperText?: string;
 }
 
-export const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ label, error, helperText, className, id, ...props }, ref) => {
-    const inputId = id || (label ? label.toLowerCase().replace(/\s+/g, '-') : undefined);
-
-    return (
-      <div className="w-full">
-        {label && (
-          <label htmlFor={inputId} className="block text-xs font-bold text-gray-800 mb-1.5 tracking-tight">
-            {label}
-          </label>
-        )}
-        <input
-          id={inputId}
-          ref={ref}
-          className={clsx(
-            'w-full min-h-[46px] px-4 py-2.5 text-xs sm:text-sm bg-white border rounded-xl sm:rounded-2xl transition-all focus:outline-none focus:border-[#12C9C0] focus:ring-4 focus:ring-[#12C9C0]/15 placeholder:text-gray-400 text-gray-900',
-            error
-              ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/15'
-              : 'border-gray-200 hover:border-gray-300',
-            className
-          )}
-          {...props}
-        />
-        {error ? (
-          <p className="mt-1.5 text-xs text-rose-600 font-medium">{error}</p>
-        ) : helperText ? (
-          <p className="mt-1.5 text-xs text-gray-400">{helperText}</p>
-        ) : null}
-      </div>
-    );
-  }
+/** Label above, help or error below. Shared by Input, Textarea and Select. */
+export const Field: React.FC<FieldInfo & { id: string; children: React.ReactNode }> = ({ id, label, error, helperText, children }) => (
+  <div className="w-full">
+    {label && (
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-gray-800">
+        {label}
+      </label>
+    )}
+    {children}
+    {(error || helperText) && (
+      <p id={`${id}-note`} className={clsx('mt-1.5 text-sm', error ? 'font-medium text-wrong' : 'text-gray-500')}>
+        {error || helperText}
+      </p>
+    )}
+  </div>
 );
 
+interface InputProps extends React.InputHTMLAttributes<HTMLInputElement>, FieldInfo {}
+
+export const Input = React.forwardRef<HTMLInputElement, InputProps>(({ label, error, helperText, className, id, ...props }, ref) => {
+  const auto = useId();
+  const inputId = id || auto;
+  return (
+    <Field id={inputId} label={label} error={error} helperText={helperText}>
+      <input
+        id={inputId}
+        ref={ref}
+        className={clsx('field', className)}
+        aria-invalid={Boolean(error)}
+        aria-describedby={error || helperText ? `${inputId}-note` : undefined}
+        {...props}
+      />
+    </Field>
+  );
+});
 Input.displayName = 'Input';

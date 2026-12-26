@@ -1,14 +1,15 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Button } from '@/components/ui/Button';
+import { Button, buttonClass } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { Textarea } from '@/components/ui/Textarea';
-import { Card } from '@/components/ui/Card';
+import { ErrorNote, PageHeader } from '@/components/ui/States';
 import { CATEGORIES } from '@/config/categories';
-import { ArrowLeft, Save, Sparkles } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 
 type Bank = Record<string, Record<string, number>>;
 
@@ -75,116 +76,68 @@ export default function NewTestTemplatePage() {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-8 max-w-3xl mx-auto">
-      <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => router.back()}
-          className="w-full sm:w-auto justify-start"
-          icon={<ArrowLeft className="w-4 h-4" />}
-        >
-          Back to Templates
-        </Button>
-        <Button
-          type="submit"
-          isLoading={loading}
-          className="w-full sm:w-auto justify-center"
-          icon={<Save className="w-4 h-4" />}
-        >
-          Generate Test Template
-        </Button>
-      </div>
+    <form onSubmit={handleSubmit} className="mx-auto max-w-3xl">
+      <Link href="/admin/tests" className={buttonClass('ghost', 'sm', '-ml-3 mb-2')}><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Tests</Link>
+      <PageHeader title="New test" note="Choose how many questions each section gets. They are picked at random from the question bank." />
+      {error && <ErrorNote className="mb-5">{error}</ErrorNote>}
 
-      <div>
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-950 tracking-tight">
-          Create Test Template
-        </h1>
-        <p className="text-xs sm:text-sm text-gray-500 font-normal mt-1">
-          Choose how many questions each section gets. They are picked at random from the question bank.
-        </p>
-      </div>
-
-      {error && (
-        <div className="p-4 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-2xl font-semibold flex items-center gap-2">
-          <span>⚠️</span>
-          <span>{error}</span>
-        </div>
-      )}
-
-      <Card title="General Template Details">
-        <div className="space-y-5">
+      <div className="panel space-y-5 p-4 sm:p-6">
+        <Input label="Name" value={name} onChange={(e) => setName(e.target.value)} required />
+        <Textarea label="Description" value={description} onChange={(e) => setDescription(e.target.value)} rows={2} />
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Select
+            label="Difficulty"
+            value={difficulty}
+            onChange={(e) => setDifficulty(e.target.value)}
+            options={[
+              { label: 'Mixed (easy, medium, hard)', value: 'mixed' },
+              { label: 'Easy only', value: 'easy' },
+              { label: 'Medium only', value: 'medium' },
+              { label: 'Hard only', value: 'hard' },
+            ]}
+          />
           <Input
-            label="Template Name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Senior Data Analyst Assessment"
+            label="Time in minutes"
+            type="number"
+            inputMode="numeric"
+            min={5}
+            max={300}
+            value={timeLimitMinutes}
+            onChange={(e) => setTimeLimitMinutes(Number(e.target.value))}
+            helperText={`About ${suggestedMinutes} minutes suit these questions`}
             required
           />
-
-          <Textarea
-            label="Description / Purpose"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="Brief instructions or scope for interviewers..."
-            rows={2}
-          />
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-            <Select
-              label="Difficulty"
-              value={difficulty}
-              onChange={(e) => setDifficulty(e.target.value)}
-              options={[
-                { label: 'Mixed (easy, medium, hard)', value: 'mixed' },
-                { label: 'Easy only', value: 'easy' },
-                { label: 'Medium only', value: 'medium' },
-                { label: 'Hard only', value: 'hard' },
-              ]}
-            />
-            <Input
-              label="Total Time Limit (Minutes)"
-              type="number"
-              min={5}
-              max={300}
-              value={timeLimitMinutes}
-              onChange={(e) => setTimeLimitMinutes(Number(e.target.value))}
-              helperText={`Suggested for these questions: about ${suggestedMinutes} minutes`}
-              required
-            />
-          </div>
         </div>
-      </Card>
+      </div>
 
-      <Card title="Section Question Distribution">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-          {CATEGORIES.map((c, i) => (
-            <Input
-              key={c.id}
-              label={`${i + 1}. ${c.label}`}
-              type="number"
-              min={0}
-              max={bank ? available(c.id) : undefined}
-              value={counts[c.id]}
-              onChange={(e) => setCounts({ ...counts, [c.id]: Math.max(0, Math.floor(Number(e.target.value)) || 0) })}
-              helperText={bank ? `${available(c.id)} available. ${c.helperText}` : c.helperText}
-            />
-          ))}
-        </div>
+      <h2 className="mb-3 mt-8 text-lg font-bold text-gray-950">Questions per section</h2>
+      <div className="panel divide-y divide-gray-200">
+        {CATEGORIES.map((c) => (
+          <div key={c.id} className="flex items-center justify-between gap-4 px-4 py-3 sm:px-6">
+            <label htmlFor={`count-${c.id}`} className="min-w-0">
+              <span className="block font-medium text-gray-950">{c.label}</span>
+              <span className="block text-sm text-gray-500">{c.helperText}{bank && `. ${available(c.id)} in the bank`}</span>
+            </label>
+            <div className="w-20 shrink-0">
+              <Input
+                id={`count-${c.id}`}
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={bank ? available(c.id) : undefined}
+                value={counts[c.id]}
+                onChange={(e) => setCounts({ ...counts, [c.id]: Math.max(0, Math.floor(Number(e.target.value)) || 0) })}
+                className="text-right"
+              />
+            </div>
+          </div>
+        ))}
+      </div>
 
-        <div className="mt-6 p-5 bg-[#EDFAF8] border border-teal-100 rounded-2xl flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[#D6F5F1] text-[#0DB3AC] flex items-center justify-center shrink-0">
-            <Sparkles className="w-5 h-5" />
-          </div>
-          <div>
-            <p className="text-xs sm:text-sm font-bold text-gray-900">Total Assessment Questions: {totalQuestions}</p>
-            <p className="text-[11px] sm:text-xs text-gray-500 font-medium">
-              Every candidate given this template gets the same questions, so their scores can be compared.
-            </p>
-          </div>
-        </div>
-      </Card>
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+        <p className="font-semibold text-gray-950">{totalQuestions} questions in {timeLimitMinutes} minutes</p>
+        <Button type="submit" isLoading={loading} disabled={totalQuestions === 0} className="max-sm:w-full">Create test</Button>
+      </div>
     </form>
   );
 }

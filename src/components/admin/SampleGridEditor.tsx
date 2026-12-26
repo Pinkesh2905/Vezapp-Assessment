@@ -75,37 +75,38 @@ export const SampleGridEditor: React.FC<SampleGridEditorProps> = ({
   };
 
   return (
-    <div className="space-y-3 bg-gray-50 p-4 rounded-md border border-gray-200">
-      <div className="flex items-center justify-between">
-        <label className="text-xs font-semibold text-gray-700">Sample Spreadsheet Data Grid</label>
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div><p className="text-sm font-medium text-gray-800">Sample sheet</p><p className="text-sm text-gray-500">Name each column like this: A (Region). Row 1 is the heading row.</p></div>
         <div className="flex gap-2">
           <Button type="button" variant="outline" size="sm" onClick={addHeader} icon={<Plus className="w-3.5 h-3.5" />}>
-            Add Column
+            Add column
           </Button>
           <Button type="button" variant="outline" size="sm" onClick={addRow} icon={<Plus className="w-3.5 h-3.5" />}>
-            Add Row
+            Add row
           </Button>
         </div>
       </div>
 
       <div className="overflow-x-auto border border-gray-200 rounded-md bg-white">
-        <table className="w-full text-xs">
+        <table className="w-full text-sm">
           <thead>
             <tr className="bg-gray-100 border-b border-gray-200">
               <th className="p-2 text-gray-400 w-8 text-center">#</th>
               {data.headers.map((h, cIdx) => (
-                <th key={cIdx} className="p-2 min-w-[120px]">
+                <th key={cIdx} className="p-2 min-w-[150px]">
                   <div className="flex items-center gap-1">
                     <Input
                       value={h}
                       onChange={(e) => updateHeaderName(cIdx, e.target.value)}
-                      className="text-xs font-mono py-1 px-1.5 h-7"
+                      className="font-mono"
                     />
                     {data.headers.length > 1 && (
                       <button
                         type="button"
                         onClick={() => removeHeader(cIdx)}
-                        className="text-gray-400 hover:text-red-500 p-0.5"
+                        aria-label="Remove"
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-gray-500 hover:bg-wrong-tint hover:text-wrong active:bg-gray-200"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -119,13 +120,13 @@ export const SampleGridEditor: React.FC<SampleGridEditorProps> = ({
           <tbody>
             {data.rows.map((row, rIdx) => (
               <tr key={rIdx} className="border-b border-gray-100">
-                <td className="p-2 text-center text-gray-400 font-mono text-[10px]">{rIdx + 1}</td>
+                <td className="p-2 text-center text-gray-400 ">{rIdx + 1}</td>
                 {row.map((cell, cIdx) => (
                   <td key={cIdx} className="p-2">
                     <Input
                       value={cell ?? ''}
                       onChange={(e) => updateCellValue(rIdx, cIdx, e.target.value)}
-                      className="text-xs font-mono py-1 px-1.5 h-7"
+                      className="font-mono"
                     />
                   </td>
                 ))}
@@ -134,7 +135,8 @@ export const SampleGridEditor: React.FC<SampleGridEditorProps> = ({
                     <button
                       type="button"
                       onClick={() => removeRow(rIdx)}
-                      className="text-gray-400 hover:text-red-500 p-0.5"
+                      aria-label="Remove"
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-gray-500 hover:bg-wrong-tint hover:text-wrong active:bg-gray-200"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>

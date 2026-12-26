@@ -1,60 +1,36 @@
-'use client';
-
 import React from 'react';
-import { Table as TableIcon } from 'lucide-react';
 
 interface ExcelGridProps {
-  data: {
-    headers: string[];
-    rows: any[][];
-  } | null;
+  data: { headers: string[]; rows: any[][] } | null;
 }
 
+/** The sample sheet, with the same column letters and row numbers as Excel. Row 1 holds the headings. */
 export const ExcelGrid: React.FC<ExcelGridProps> = ({ data }) => {
-  if (!data || !data.headers || data.headers.length === 0) {
-    return null;
-  }
+  if (!data?.headers?.length) return null;
+  const letter = (h: string, i: number) => h.match(/^([A-Z]) \(/)?.[1] ?? String.fromCharCode(65 + i);
+  const name = (h: string) => h.match(/^[A-Z] \((.*)\)$/)?.[1] ?? h;
+  const side = 'sticky left-0 border-r border-gray-300 bg-gray-100 px-2.5 text-center font-medium text-gray-600';
 
   return (
-    <div className="space-y-2">
-      <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-700">
-        <TableIcon className="w-3.5 h-3.5 text-[#0F9688]" />
-        <span>Context Sample Data Grid (Spreadsheet Preview)</span>
-      </div>
-
-      <div className="overflow-x-auto border border-gray-300 rounded-md bg-white shadow-xs">
-        <table className="w-full text-left border-collapse text-xs font-mono select-none">
+    <div>
+      <p className="mb-1.5 text-sm font-semibold text-gray-950">Sample sheet</p>
+      <div tabIndex={0} role="region" aria-label="Sample sheet" className="w-fit max-w-full overflow-x-auto rounded-md border border-gray-300 bg-white">
+        <table className="border-collapse text-left text-[13px] text-gray-900">
           <thead>
-            {/* Header row with Excel column labels */}
-            <tr className="bg-gray-100 border-b border-gray-300 text-gray-700">
-              <th className="px-2.5 py-1.5 bg-gray-200 border-r border-gray-300 text-center w-8 text-[11px] font-bold text-gray-600">
-                1
-              </th>
-              {data.headers.map((header, idx) => (
-                <th
-                  key={idx}
-                  className="px-3 py-1.5 border-r border-gray-300 font-bold text-gray-800 whitespace-nowrap"
-                >
-                  {header}
-                </th>
-              ))}
+            <tr className="border-b border-gray-300 bg-gray-100 text-center text-gray-600">
+              <th className={side} aria-label="Row" />
+              {data.headers.map((h, i) => <th key={i} className="border-r border-gray-300 px-3 py-1 font-medium last:border-r-0">{letter(h, i)}</th>)}
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-200">
-            {data.rows.map((row, rIdx) => (
-              <tr key={rIdx} className="hover:bg-gray-50/80">
-                {/* Excel row numbers starting from 2 (since row 1 is header) */}
-                <td className="px-2.5 py-1.5 bg-gray-100/80 border-r border-gray-300 text-center text-gray-500 font-semibold text-[11px]">
-                  {rIdx + 2}
-                </td>
-                {row.map((cell, cIdx) => (
-                  <td
-                    key={cIdx}
-                    className="px-3 py-1.5 border-r border-gray-200 text-gray-900 whitespace-nowrap bg-white"
-                  >
-                    {cell !== null && cell !== undefined ? String(cell) : ''}
-                  </td>
-                ))}
+            <tr>
+              <td className={side}>1</td>
+              {data.headers.map((h, i) => <td key={i} className="border-r border-gray-200 px-3 py-1.5 font-semibold whitespace-nowrap last:border-r-0">{name(h)}</td>)}
+            </tr>
+            {data.rows.map((row, r) => (
+              <tr key={r}>
+                <td className={side}>{r + 2}</td>
+                {row.map((cell, c) => <td key={c} className="border-r border-gray-200 px-3 py-1.5 whitespace-pre last:border-r-0">{cell ?? ''}</td>)}
               </tr>
             ))}
           </tbody>

@@ -229,28 +229,37 @@ export async function scoreSession(sessionId: string) {
     include: { question: true },
   });
 
-  const gradeOne = async (resp: (typeof responses)[number]) => {
-    let grade: Grade;
-    try {
-      grade = await gradeAnswer(resp.question, resp.answer);
-    } catch (err) {
-      // One broken question must not leave the rest of the test unscored
-      console.error('Auto-scoring failed for response', resp.id, err);
-      grade = { autoScore: null, needsManualReview: true };
-    }
-    await db.candidateResponse.update({
-      where: { id: resp.id },
-      data: {
-        isAutoGraded: grade.autoScore !== null,
-        autoScore: grade.autoScore,
-        needsManualReview: grade.needsManualReview,
-        ...(grade.queryOutput !== undefined ? { queryOutput: grade.queryOutput } : {}),
-      },
-    });
-  };
+  const graded = await Promise.all(
+    responses.map(async (resp) => {
+      try {
+        return { id: resp.id, grade: await gradeAnswer(resp.question, resp.answer) };
+      } catch (err) {
+        // One broken question must not leave the rest of the test unscored
+        console.error('Auto-scoring failed for response', resp.id, err);
+        return { id: resp.id, grade: { autoScore: null, needsManualReview: true } as Grade };
+      }
+    })
+  );
 
-  // Small batches: quick on a remote database without flooding it
-  for (let i = 0; i < responses.length; i += 6) {
-    await Promise.all(responses.slice(i, i + 6).map(gradeOne));
+  // Each write is a trip to the database. Answers with the same mark and no query result share one trip.
+  const groups = new Map<string, { ids: string[]; grade: Grade }>();
+  for (const { id, grade } of graded) {
+    const key = grade.queryOutput === undefined ? `${grade.autoScore}|${grade.needsManualReview}` : id;
+    const group = groups.get(key) ?? { ids: [], grade };
+    group.ids.push(id);
+    groups.set(key, group);
   }
+  await Promise.all(
+    [...groups.values()].map(({ ids, grade }) =>
+      db.candidateResponse.updateMany({
+        where: { id: { in: ids } },
+        data: {
+          isAutoGraded: grade.autoScore !== null,
+          autoScore: grade.autoScore,
+          needsManualReview: grade.needsManualReview,
+          ...(grade.queryOutput !== undefined ? { queryOutput: grade.queryOutput } : {}),
+        },
+      })
+    )
+  );
 }

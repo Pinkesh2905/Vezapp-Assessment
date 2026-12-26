@@ -1,345 +1,263 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { Button } from '@/components/ui/Button';
+import React, { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { Check, Copy, ExternalLink, Mail, Plus, Trash2 } from 'lucide-react';
+import { StatusBadge, statusOf } from '@/components/ui/Badge';
+import { Button, buttonClass } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { Select } from '@/components/ui/Select';
-import { Table } from '@/components/ui/Table';
-import { Badge } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
-import { Plus, Copy, Check, ExternalLink, Trash2, User, Mail, Briefcase, FileCheck } from 'lucide-react';
+import { Select } from '@/components/ui/Select';
+import { Empty, ErrorNote, Loading, PageHeader } from '@/components/ui/States';
+import { buildInvite } from '@/lib/invite';
+
+interface Session {
+  id: string;
+  accessCode: string;
+  candidateName: string;
+  candidateEmail: string | null;
+  roleAppliedFor: string | null;
+  status: string;
+  expiresAt: string;
+  testTemplate: { name: string; timeLimitMinutes: number; _count: { testQuestions: number } };
+}
+
+const linkOf = (s: Session) => `${window.location.origin}/test/${s.accessCode}`;
+const inviteOf = (s: Session) =>
+  buildInvite({
+    candidateName: s.candidateName,
+    testName: s.testTemplate.name,
+    minutes: s.testTemplate.timeLimitMinutes,
+    questions: s.testTemplate._count.testQuestions,
+    expiresAt: s.expiresAt,
+    link: linkOf(s),
+  });
+
+const CopyButton: React.FC<{ text: () => string; label: string; className?: string }> = ({ text, label, className }) => {
+  const [state, setState] = useState<'idle' | 'done' | 'failed'>('idle');
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text());
+      setState('done');
+    } catch {
+      setState('failed');
+    }
+    setTimeout(() => setState('idle'), 2000);
+  };
+  return (
+    <Button variant="outline" size="sm" onClick={copy} className={className} icon={state === 'done' ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}>
+      <span aria-live="polite">{state === 'done' ? 'Copied' : state === 'failed' ? 'Could not copy' : label}</span>
+    </Button>
+  );
+};
+
+type MailState = { status: 'sending' | 'sent' | 'failed'; error?: string };
 
 export default function CandidatesPage() {
-  const [sessions, setSessions] = useState<any[]>([]);
+  const [sessions, setSessions] = useState<Session[] | null>(null);
   const [templates, setTemplates] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [mailReady, setMailReady] = useState(false);
+  const [error, setError] = useState('');
+  const [mail, setMail] = useState<Record<string, MailState>>({});
 
-  // Modal State
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [candidateName, setCandidateName] = useState('');
-  const [candidateEmail, setCandidateEmail] = useState('');
-  const [roleAppliedFor, setRoleAppliedFor] = useState('Data Analyst');
-  const [selectedTemplateId, setSelectedTemplateId] = useState('');
+  const [formOpen, setFormOpen] = useState(false);
+  const [form, setForm] = useState({ name: '', email: '', role: 'Data Analyst', test: '' });
   const [creating, setCreating] = useState(false);
-  const [modalError, setModalError] = useState<string | null>(null);
+  const [formError, setFormError] = useState('');
 
-  const fetchData = async () => {
-    setLoading(true);
+  const [created, setCreated] = useState<Session | null>(null);
+  const [writing, setWriting] = useState<Session | null>(null);
+  const [deleting, setDeleting] = useState<Session | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+
+  const load = useCallback(async () => {
     try {
-      const [resSessions, resTemplates] = await Promise.all([
-        fetch('/api/candidates'),
-        fetch('/api/tests'),
-      ]);
-      const dataSessions = await resSessions.json();
-      const dataTemplates = await resTemplates.json();
+      const [people, tests] = await Promise.all([fetch('/api/candidates').then((r) => r.json()), fetch('/api/tests').then((r) => r.json())]);
+      if (!people.success || !tests.success) throw new Error();
+      setError('');
+      setSessions(people.sessions);
+      setMailReady(people.mailReady);
+      setTemplates(tests.templates);
+      setForm((f) => ({ ...f, test: f.test || tests.templates[0]?.id || '' }));
+    } catch {
+      setError('Could not load the candidates. Check your internet and try again.');
+    }
+  }, []);
 
-      if (dataSessions.success) setSessions(dataSessions.sessions);
-      if (dataTemplates.success) {
-        setTemplates(dataTemplates.templates);
-        if (dataTemplates.templates.length > 0) {
-          setSelectedTemplateId(dataTemplates.templates[0].id);
-        }
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- first load from the server
+    load();
+    if (new URLSearchParams(window.location.search).has('new')) setFormOpen(true);
+  }, [load]);
+
+  const sendInvite = async (s: Session) => {
+    setMail((m) => ({ ...m, [s.id]: { status: 'sending' } }));
+    try {
+      const data = await fetch(`/api/candidates/${s.id}/invite`, { method: 'POST' }).then((r) => r.json());
+      setMail((m) => ({ ...m, [s.id]: data.success ? { status: 'sent' } : { status: 'failed', error: data.error } }));
+    } catch {
+      setMail((m) => ({ ...m, [s.id]: { status: 'failed', error: 'The mail was not sent. Check your internet and try again.' } }));
     }
   };
 
-  useEffect(() => {
-    fetchData();
-  }, []);
-
-  const handleCreateCandidate = async (e: React.FormEvent) => {
+  const create = async (e: React.FormEvent) => {
     e.preventDefault();
     setCreating(true);
-    setModalError(null);
-
+    setFormError('');
     try {
       const res = await fetch('/api/candidates', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          candidateName,
-          candidateEmail,
-          roleAppliedFor,
-          testTemplateId: selectedTemplateId,
-        }),
+        body: JSON.stringify({ candidateName: form.name, candidateEmail: form.email, roleAppliedFor: form.role, testTemplateId: form.test }),
       });
-
       const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to create candidate session');
-      }
-
-      setIsModalOpen(false);
-      setCandidateName('');
-      setCandidateEmail('');
-      fetchData();
+      if (!data.success) throw new Error(data.error);
+      setFormOpen(false);
+      setForm((f) => ({ ...f, name: '', email: '' }));
+      setCreated(data.session);
+      if (mailReady && data.session.candidateEmail) sendInvite(data.session);
+      load();
     } catch (err: any) {
-      setModalError(err.message || 'Error assigning test session');
+      setFormError(err instanceof TypeError ? 'Could not reach the server. Check your internet and try again.' : err.message || 'The link was not created. Please try again.');
     } finally {
       setCreating(false);
     }
   };
 
-  const handleCopyLink = (accessCode: string, id: string) => {
-    const origin = window.location.origin;
-    const link = `${origin}/test/${accessCode}`;
-    navigator.clipboard.writeText(link);
-    setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 2000);
-  };
-
-  const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this candidate session?')) return;
+  const remove = async () => {
+    if (!deleting) return;
+    setDeleteBusy(true);
+    setDeleteError('');
     try {
-      const res = await fetch(`/api/candidates/${id}`, { method: 'DELETE' });
-      if (res.ok) {
-        setSessions(sessions.filter((s) => s.id !== id));
-      }
-    } catch (err) {
-      console.error('Delete failed:', err);
+      const data = await fetch(`/api/candidates/${deleting.id}`, { method: 'DELETE' }).then((r) => r.json());
+      if (!data.success) throw new Error();
+      setSessions((prev) => prev?.filter((s) => s.id !== deleting.id) ?? null);
+      setDeleting(null);
+    } catch {
+      setDeleteError('Not deleted. Check your internet and try again.');
+    } finally {
+      setDeleteBusy(false);
     }
   };
 
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'completed':
-        return <Badge variant="teal" size="sm">Completed</Badge>;
-      case 'in_progress':
-        return <Badge variant="amber" size="sm">In Progress</Badge>;
-      default:
-        return <Badge variant="gray" size="sm">Not Started</Badge>;
-    }
+  const emailButton = (s: Session, className?: string) => {
+    const state = mail[s.id]?.status;
+    const auto = mailReady && s.candidateEmail;
+    return (
+      <Button variant="outline" size="sm" className={className} isLoading={state === 'sending'} onClick={() => (auto ? sendInvite(s) : setWriting(s))} icon={state === 'sent' ? <Check className="h-4 w-4" aria-hidden="true" /> : <Mail className="h-4 w-4" aria-hidden="true" />}>
+        {state === 'sent' ? 'Sent, send again' : state === 'sending' ? 'Sending' : 'Email link'}
+      </Button>
+    );
   };
+
+  const newLink = (
+    <Button onClick={() => { setFormError(''); setFormOpen(true); }} icon={<Plus className="h-4 w-4" aria-hidden="true" />}>New test link</Button>
+  );
 
   return (
-    <div className="space-y-8 max-w-7xl mx-auto">
-      {/* Header section */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-950 tracking-tight">
-            Candidates &amp; Test Sessions
-          </h1>
-          <p className="text-xs sm:text-sm text-gray-500 font-normal mt-1">
-            Assign tests to candidates, track completion status, and generate unique access links.
-          </p>
-        </div>
-        <Button onClick={() => setIsModalOpen(true)} icon={<Plus className="w-4 h-4" />}>
-          Assign Test to Candidate
-        </Button>
-      </div>
+    <div className="mx-auto max-w-[1100px]">
+      <PageHeader title="Candidates" note="Each candidate gets a personal link. It works for 7 days and can be used once." action={newLink} />
 
-      {/* Content: Mobile Stacked Cards (<md) vs Desktop Table (>=md) */}
-      {loading ? (
-        <div className="p-16 text-center text-sm text-gray-400 bg-white rounded-3xl border border-gray-100/90 shadow-[0_4px_24px_rgba(0,0,0,0.02)]">
-          <div className="animate-spin w-6 h-6 border-2 border-[#12C9C0] border-t-transparent rounded-full mx-auto mb-3" />
-          Loading candidate sessions...
-        </div>
-      ) : sessions.length === 0 ? (
-        <div className="p-12 text-center text-sm text-gray-400 bg-white rounded-3xl border border-gray-100/90 shadow-[0_4px_24px_rgba(0,0,0,0.02)]">
-          No candidates assigned yet. Click &apos;Assign Test to Candidate&apos; to issue a test link.
-        </div>
-      ) : (
-        <>
-          {/* Mobile Stacked Cards View (<md) */}
-          <div className="space-y-3.5 block md:hidden">
-            {sessions.map((s) => {
-              const accessUrl = typeof window !== 'undefined' ? `${window.location.origin}/test/${s.accessCode}` : `/test/${s.accessCode}`;
+      {error && <div className="mb-6 flex flex-wrap items-center gap-3"><ErrorNote>{error}</ErrorNote><Button variant="outline" onClick={load}>Try again</Button></div>}
+      {!sessions && !error && <Loading label="Loading candidates" />}
+      {sessions?.length === 0 && <Empty title="No candidates yet" action={newLink}>Create a link, then send it to the candidate.</Empty>}
 
-              return (
-                <div
-                  key={s.id}
-                  className="bg-white rounded-2xl border border-gray-100/90 shadow-[0_2px_14px_rgba(0,0,0,0.03)] p-4 space-y-3"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="text-sm font-bold text-gray-900">{s.candidateName}</p>
-                      {s.candidateEmail && (
-                        <p className="text-xs text-gray-400 font-medium">{s.candidateEmail}</p>
-                      )}
-                      <p className="text-[11px] text-gray-500 font-medium mt-0.5">
-                        Role: <strong className="text-gray-700">{s.roleAppliedFor || 'Data Analyst'}</strong>
-                      </p>
-                    </div>
-
-                    <div>{getStatusBadge(s.status)}</div>
-                  </div>
-
-                  <div className="p-2.5 bg-[#F8FBFC] rounded-xl border border-gray-100 flex items-center justify-between text-xs">
-                    <div>
-                      <span className="text-[10.5px] text-gray-400 font-semibold block">Template</span>
-                      <strong className="text-gray-800 text-xs">{s.testTemplate?.name || 'Standard Assessment'}</strong>
-                    </div>
-
-                    {s.tabSwitchCount > 0 && (
-                      <span className="text-amber-800 font-bold bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200 text-[10.5px]">
-                        ⚠️ {s.tabSwitchCount} switches
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="pt-2 border-t border-gray-50 flex items-center gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleCopyLink(s.accessCode, s.id)}
-                      className="flex-1 !min-h-[44px]"
-                      icon={copiedId === s.id ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5 text-gray-500" />}
-                    >
-                      {copiedId === s.id ? 'Copied!' : 'Copy Link'}
-                    </Button>
-
-                    <a
-                      href={accessUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="w-11 h-11 rounded-xl bg-gray-50 hover:bg-gray-100 text-gray-600 flex items-center justify-center transition-colors shadow-2xs border border-gray-200 shrink-0"
-                      title="Open test link preview"
-                      aria-label="Open test link preview"
-                    >
-                      <ExternalLink className="w-4 h-4" />
-                    </a>
-
-                    <button
-                      onClick={() => handleDelete(s.id)}
-                      className="w-11 h-11 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 flex items-center justify-center transition-colors cursor-pointer shrink-0 border border-rose-100"
-                      title="Delete session"
-                      aria-label="Delete session"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
+      {sessions && sessions.length > 0 && (
+        <ul className="panel divide-y divide-gray-200">
+          {sessions.map((s) => (
+            <li key={s.id} className="grid gap-3 p-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_104px_auto] lg:items-center lg:gap-5">
+              <div className="flex min-w-0 items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="font-semibold text-gray-950 break-words">{s.candidateName}</p>
+                  <p className="text-sm text-gray-500 break-words">{s.candidateEmail || 'No email address'}</p>
                 </div>
-              );
-            })}
-          </div>
-
-          {/* Desktop Table View (>=md) */}
-          <div className="hidden md:block">
-            <Table
-              headers={['Candidate', 'Role Applied', 'Assigned Test', 'Status', 'Tab Switches', 'Access Link', 'Actions']}
-              emptyText="No candidates assigned yet. Click 'Assign Test to Candidate' to issue a test link."
-            >
-              {sessions.map((s) => {
-                const accessUrl = typeof window !== 'undefined' ? `${window.location.origin}/test/${s.accessCode}` : `/test/${s.accessCode}`;
-                return (
-                  <tr key={s.id} className="hover:bg-[#F8FBFC] transition-colors">
-                    <td className="px-5 py-4">
-                      <p className="text-xs sm:text-sm font-bold text-gray-900">{s.candidateName}</p>
-                      {s.candidateEmail && <p className="text-xs text-gray-400 font-medium">{s.candidateEmail}</p>}
-                    </td>
-                    <td className="px-5 py-4 whitespace-nowrap text-xs text-gray-700 font-medium">
-                      {s.roleAppliedFor || 'Data Analyst'}
-                    </td>
-                    <td className="px-5 py-4 whitespace-nowrap text-xs text-gray-800 font-bold">
-                      {s.testTemplate?.name || 'Standard Assessment'}
-                    </td>
-                    <td className="px-5 py-4 whitespace-nowrap">{getStatusBadge(s.status)}</td>
-                    <td className="px-5 py-4 whitespace-nowrap text-xs">
-                      {s.tabSwitchCount > 0 ? (
-                        <span className="text-amber-800 font-bold bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200 text-[11px] inline-flex items-center gap-1">
-                          ⚠️ {s.tabSwitchCount} switches
-                        </span>
-                      ) : (
-                        <span className="text-gray-400 font-medium">0</span>
-                      )}
-                    </td>
-                    <td className="px-5 py-4 whitespace-nowrap">
-                      <div className="flex items-center gap-2">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleCopyLink(s.accessCode, s.id)}
-                          icon={copiedId === s.id ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5 text-gray-500" />}
-                        >
-                          {copiedId === s.id ? 'Copied!' : 'Copy Link'}
-                        </Button>
-                        <a
-                          href={accessUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="w-8 h-8 rounded-xl bg-gray-50 hover:bg-gray-100 text-gray-400 hover:text-gray-700 flex items-center justify-center transition-colors shadow-2xs"
-                          title="Open test link preview"
-                        >
-                          <ExternalLink className="w-3.5 h-3.5" />
-                        </a>
-                      </div>
-                    </td>
-                    <td className="px-5 py-4 whitespace-nowrap">
-                      <button
-                        onClick={() => handleDelete(s.id)}
-                        className="w-8 h-8 rounded-xl hover:bg-rose-50 text-gray-400 hover:text-rose-600 flex items-center justify-center transition-colors cursor-pointer"
-                        title="Delete session"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </Table>
-          </div>
-        </>
+                <span className="shrink-0 lg:hidden"><StatusBadge status={statusOf(s)} /></span>
+              </div>
+              <p className="text-sm text-gray-700">{s.testTemplate.name}</p>
+              <span className="max-lg:hidden"><StatusBadge status={statusOf(s)} /></span>
+              <div className="flex flex-wrap items-center gap-2 lg:w-[300px] lg:justify-end">
+                {s.status === 'completed' ? (
+                  <Link href={`/admin/candidates/${s.id}`} className={buttonClass('outline', 'sm', 'max-lg:flex-1')}>See result</Link>
+                ) : statusOf(s) === 'expired' ? null : (
+                  <>
+                    <CopyButton text={() => linkOf(s)} label="Copy link" className="max-lg:flex-1" />
+                    {emailButton(s, 'max-lg:flex-1')}
+                  </>
+                )}
+                <button type="button" onClick={() => { setDeleteError(''); setDeleting(s); }} aria-label={`Delete ${s.candidateName}`} title="Delete" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-gray-500 hover:bg-wrong-tint hover:text-wrong active:bg-gray-200 lg:h-9 lg:w-9">
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+              {mail[s.id]?.status === 'failed' && <ErrorNote className="lg:col-span-4">{mail[s.id].error}</ErrorNote>}
+            </li>
+          ))}
+        </ul>
       )}
 
-      {/* Modal: Assign Test to Candidate */}
-      <Modal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        title="Assign Test to Candidate"
-      >
-        <form onSubmit={handleCreateCandidate} className="space-y-4">
-          {modalError && (
-            <div className="p-3.5 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-2xl font-semibold flex items-center gap-2">
-              <span>⚠️</span>
-              <span>{modalError}</span>
-            </div>
-          )}
-
+      <Modal isOpen={formOpen} onClose={() => setFormOpen(false)} title="New test link">
+        <form onSubmit={create} className="space-y-4">
+          {formError && <ErrorNote>{formError}</ErrorNote>}
+          <Input label="Candidate name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} autoComplete="off" required />
           <Input
-            label="Candidate Full Name"
-            value={candidateName}
-            onChange={(e) => setCandidateName(e.target.value)}
-            placeholder="e.g. Rahul Sharma"
-            required
-          />
-
-          <Input
-            label="Email Address (Optional)"
+            label="Email address (optional)"
             type="email"
-            value={candidateEmail}
-            onChange={(e) => setCandidateEmail(e.target.value)}
-            placeholder="rahul@example.com"
+            value={form.email}
+            onChange={(e) => setForm({ ...form, email: e.target.value })}
+            autoComplete="off"
+            helperText={mailReady ? 'The test link is mailed to this address as soon as you create it.' : 'Used for the invitation mail, which you can send in the next step.'}
           />
-
-          <Input
-            label="Role Applied For"
-            value={roleAppliedFor}
-            onChange={(e) => setRoleAppliedFor(e.target.value)}
-            placeholder="Data Analyst"
-            required
-          />
-
-          <Select
-            label="Assigned Test Template"
-            value={selectedTemplateId}
-            onChange={(e) => setSelectedTemplateId(e.target.value)}
-            options={templates.map((t) => ({ label: `${t.name} (${t.timeLimitMinutes} mins)`, value: t.id }))}
-          />
-
-          <div className="pt-4 flex justify-end gap-3">
-            <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" isLoading={creating}>
-              Generate Test Link
-            </Button>
-          </div>
+          <Input label="Role" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} required />
+          <Select label="Test" value={form.test} onChange={(e) => setForm({ ...form, test: e.target.value })} options={templates.map((t) => ({ label: `${t.name} (${t.timeLimitMinutes} min)`, value: t.id }))} />
+          <Button type="submit" isLoading={creating} disabled={!form.test} className="w-full">{mailReady && form.email ? 'Create link and send mail' : 'Create link'}</Button>
         </form>
+      </Modal>
+
+      <Modal isOpen={Boolean(created)} onClose={() => setCreated(null)} title="Link is ready">
+        {created && (
+          <div className="space-y-4">
+            <p className="text-sm text-gray-700">
+              {mail[created.id]?.status === 'sent'
+                ? `The mail to ${created.candidateEmail} was sent.`
+                : mail[created.id]?.status === 'sending'
+                ? `Sending the mail to ${created.candidateEmail}.`
+                : `Send this link to ${created.candidateName}.`}
+            </p>
+            {mail[created.id]?.status === 'failed' && <ErrorNote>{mail[created.id].error}</ErrorNote>}
+            <p className="rounded-md border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm font-medium text-gray-950 break-all select-all">{linkOf(created)}</p>
+            <div className="flex flex-wrap gap-2">
+              <CopyButton text={() => linkOf(created)} label="Copy link" />
+              {emailButton(created)}
+              <a href={linkOf(created)} target="_blank" rel="noopener noreferrer" className={buttonClass('ghost', 'sm')}><ExternalLink className="h-4 w-4" aria-hidden="true" /> See start page</a>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      <Modal isOpen={Boolean(writing)} onClose={() => setWriting(null)} title={writing ? `Mail to ${writing.candidateName}` : ''}>
+        {writing && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap gap-2">
+              <a href={`mailto:${encodeURIComponent(writing.candidateEmail ?? '')}?subject=${encodeURIComponent(inviteOf(writing).subject)}&body=${encodeURIComponent(inviteOf(writing).text.replace(/\n/g, '\r\n'))}`} className={buttonClass('primary', 'sm')}>
+                <Mail className="h-4 w-4" aria-hidden="true" /> Open my mail app
+              </a>
+              <CopyButton text={() => inviteOf(writing).text} label="Copy message" />
+            </div>
+            <pre className="rounded-md border border-gray-200 bg-gray-50 p-3 font-sans text-sm leading-relaxed text-gray-900 whitespace-pre-wrap break-words">{inviteOf(writing).text}</pre>
+          </div>
+        )}
+      </Modal>
+
+      <Modal
+        isOpen={Boolean(deleting)}
+        onClose={() => setDeleting(null)}
+        title="Delete candidate?"
+        footer={<><Button variant="outline" onClick={() => setDeleting(null)}>Keep</Button><Button variant="danger" onClick={remove} isLoading={deleteBusy}>Delete</Button></>}
+      >
+        <p className="text-sm leading-relaxed text-gray-800">
+          {deleting?.candidateName}&apos;s link stops working{deleting?.status !== 'not_started' && ', and all answers and marks are lost'}. This cannot be undone.
+        </p>
+        {deleteError && <ErrorNote className="mt-3">{deleteError}</ErrorNote>}
       </Modal>
     </div>
   );

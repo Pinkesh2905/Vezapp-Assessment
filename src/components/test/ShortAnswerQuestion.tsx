@@ -1,5 +1,3 @@
-'use client';
-
 import React from 'react';
 import { Textarea } from '@/components/ui/Textarea';
 import { QuestionText } from './QuestionText';
@@ -10,22 +8,11 @@ interface ShortAnswerQuestionProps {
   onAnswerChange: (val: string) => void;
 }
 
-export const ShortAnswerQuestion: React.FC<ShortAnswerQuestionProps> = ({
-  questionText,
-  answer = '',
-  onAnswerChange,
-}) => {
-  return (
-    <div className="space-y-6">
-      <QuestionText text={questionText} />
-
-      <Textarea
-        value={answer}
-        onChange={(e) => onAnswerChange(e.target.value)}
-        placeholder="Type your response here..."
-        rows={6}
-        className="font-sans text-sm p-4"
-      />
+export const ShortAnswerQuestion: React.FC<ShortAnswerQuestionProps> = ({ questionText, answer = '', onAnswerChange }) => (
+  <div className="space-y-6">
+    <QuestionText text={questionText} />
+    <div className="max-w-3xl">
+      <Textarea label="Your answer" value={answer} onChange={(e) => onAnswerChange(e.target.value)} rows={8} helperText="A few clear sentences are enough. A person reads this answer." />
     </div>
-  );
-};
+  </div>
+);
