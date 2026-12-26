@@ -2,7 +2,7 @@ import { PrismaClient } from '@prisma/client';
 import { PrismaLibSql } from '@prisma/adapter-libsql';
 import { nanoid } from 'nanoid';
 
-const tursoUrl = process.env.TURSO_DATABASE_URL || 'libsql://vezapp-db-pinkesh2905.aws-ap-south-1.turso.io';
+const tursoUrl = process.env.TURSO_DATABASE_URL;
 const authToken = process.env.TURSO_AUTH_TOKEN;
 
 function getClient() {

@@ -2,10 +2,12 @@
 
 import React, { useState, useRef } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
-import { sql } from '@codemirror/lang-sql';
+import { sql, MySQL } from '@codemirror/lang-sql';
 import { Button } from '@/components/ui/Button';
 import { SqlResultTable } from './SqlResultTable';
 import { Play, Database, Table, ChevronDown, ChevronUp, Info, KeyRound } from 'lucide-react';
+import { SANDBOX_TABLES, tablesForQuestion } from '@/config/sandbox-tables';
+import { QuestionText } from './QuestionText';
 import type { QueryExecutionResult } from '@/types/sandbox';
 
 interface SqlEditorProps {
@@ -15,41 +17,17 @@ interface SqlEditorProps {
   schemaReference?: string | null;
   initialQuery?: string;
   initialOutput?: QueryExecutionResult | null;
-  onQueryChange: (query: string, output?: QueryExecutionResult) => void;
+  initialRunCount?: number;
+  onQueryChange: (query: string) => void;
+  onResult: (output: QueryExecutionResult, runCount: number) => void;
 }
 
-const SAMPLE_DATABASE_TABLES = [
-  {
-    name: 'employees',
-    description: 'Company employee records',
-    columns: [
-      { name: 'emp_id', type: 'INTEGER', isPk: true, note: 'Primary Key' },
-      { name: 'emp_name', type: 'TEXT', note: 'Full Name' },
-      { name: 'department', type: 'TEXT', note: 'e.g. Engineering, Sales, Marketing' },
-      { name: 'salary', type: 'REAL', note: 'Monthly/Annual Salary amount' },
-      { name: 'join_date', type: 'TEXT', note: 'YYYY-MM-DD format' },
-    ],
-  },
-  {
-    name: 'orders',
-    description: 'Customer order transactions',
-    columns: [
-      { name: 'order_id', type: 'INTEGER', isPk: true, note: 'Primary Key' },
-      { name: 'customer_id', type: 'INTEGER', note: 'Foreign Key -> customers.customer_id' },
-      { name: 'product', type: 'TEXT', note: 'Product name' },
-      { name: 'amount', type: 'REAL', note: 'Total order value ($)' },
-      { name: 'order_date', type: 'TEXT', note: 'YYYY-MM-DD format' },
-    ],
-  },
-  {
-    name: 'customers',
-    description: 'Registered customer profiles',
-    columns: [
-      { name: 'customer_id', type: 'INTEGER', isPk: true, note: 'Primary Key' },
-      { name: 'customer_name', type: 'TEXT', note: 'Client/Business Name' },
-      { name: 'city', type: 'TEXT', note: 'City of residence' },
-    ],
-  },
+/** Real MySQL highlighting, with table and column names in the auto-complete list */
+const editorExtensions = [
+  sql({
+    dialect: MySQL,
+    schema: Object.fromEntries(SANDBOX_TABLES.map((t) => [t.name, t.columns.map((c) => c.name)])),
+  }),
 ];
 
 export const SqlEditor: React.FC<SqlEditorProps> = ({
@@ -59,19 +37,21 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
   schemaReference,
   initialQuery = '',
   initialOutput = null,
+  initialRunCount = 0,
   onQueryChange,
+  onResult,
 }) => {
   const [query, setQuery] = useState(initialQuery);
   const [result, setResult] = useState<QueryExecutionResult | null>(initialOutput);
   const [running, setRunning] = useState(false);
-  const [runCount, setRunCount] = useState<number>(0);
+  const [runCount, setRunCount] = useState<number>(initialRunCount);
   const [rateLimitError, setRateLimitError] = useState<string | null>(null);
   const [showSchema, setShowSchema] = useState(true);
   const outputSectionRef = useRef<HTMLDivElement>(null);
 
   const handleEditorChange = (value: string) => {
     setQuery(value);
-    onQueryChange(value, result || undefined);
+    onQueryChange(value);
   };
 
   const handleRunQuery = async () => {
@@ -102,8 +82,9 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
         }
       } else {
         setResult(data.result);
-        if (data.queryAttempts) setRunCount(data.queryAttempts);
-        onQueryChange(query, data.result);
+        const runs = data.queryAttempts || runCount + 1;
+        setRunCount(runs);
+        onResult(data.result, runs);
       }
 
       // Automatically ensure execution preview is scrolled into view cleanly
@@ -124,9 +105,7 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
     <div className="space-y-5">
       {/* Problem Description */}
       <div>
-        <h2 className="text-base sm:text-lg font-bold text-gray-950 leading-relaxed select-none">
-          {questionText}
-        </h2>
+        <QuestionText text={questionText} />
       </div>
 
       {/* Schema Reference Panel (Always visible / toggleable) */}
@@ -155,7 +134,7 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
             )}
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              {SAMPLE_DATABASE_TABLES.map((table) => (
+              {tablesForQuestion(schemaReference).map((table) => (
                 <div
                   key={table.name}
                   className="p-3 bg-[#F8FBFC] border border-gray-100 rounded-xl space-y-1.5"
@@ -195,18 +174,18 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
       {/* Code Editor Container */}
       <div className="border border-gray-200 rounded-2xl overflow-hidden shadow-xs">
         {/* Editor Toolbar */}
-        <div className="bg-[#081B3A] px-4 py-2.5 flex items-center justify-between border-b border-gray-800">
+        <div className="bg-[#081B3A] px-3 sm:px-4 py-2 sm:py-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-gray-800">
           <div className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-full bg-red-400/80" />
-            <span className="h-2.5 w-2.5 rounded-full bg-yellow-400/80" />
-            <span className="h-2.5 w-2.5 rounded-full bg-green-400/80" />
-            <span className="ml-2 text-xs font-mono text-gray-300">SQL Query Editor (MySQL Sandbox)</span>
+            <span className="h-2.5 w-2.5 rounded-full bg-red-400/80 shrink-0" />
+            <span className="h-2.5 w-2.5 rounded-full bg-yellow-400/80 shrink-0" />
+            <span className="h-2.5 w-2.5 rounded-full bg-green-400/80 shrink-0" />
+            <span className="ml-1.5 text-[11px] sm:text-xs font-mono text-gray-300">SQL Query Editor</span>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 ml-auto">
             {runCount > 0 && (
-              <span className="text-[11px] font-mono text-gray-400">
-                Runs used: <strong className="text-[#18E6D2]">{runCount}</strong>/20
+              <span className="text-[10px] sm:text-[11px] font-mono text-gray-400">
+                Runs: <strong className="text-[#18E6D2]">{runCount}</strong>/20
               </span>
             )}
             <Button
@@ -215,6 +194,7 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
               variant="primary"
               onClick={handleRunQuery}
               isLoading={running}
+              className="!min-h-[36px] px-2.5 py-1 text-xs"
               icon={<Play className="w-3.5 h-3.5 fill-current" />}
             >
               Run Query
@@ -223,14 +203,14 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
         </div>
 
         {/* CodeMirror 6 Instance */}
-        <div className="bg-[#09182C] text-xs font-mono">
+        <div className="bg-[#09182C] text-xs font-mono overflow-x-auto w-full max-w-full">
           <CodeMirror
             value={query}
             height="180px"
             theme="dark"
-            extensions={[sql()]}
+            extensions={editorExtensions}
             onChange={handleEditorChange}
-            placeholder="-- Write your SQL query here (e.g. SELECT, INSERT, UPDATE, CREATE TABLE)..."
+            placeholder="-- Write your MySQL query here..."
             basicSetup={{
               lineNumbers: true,
               highlightActiveLineGutter: true,

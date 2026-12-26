@@ -2,13 +2,25 @@ import { PrismaClient } from '@prisma/client';
 import { PrismaLibSql } from '@prisma/adapter-libsql';
 import bcrypt from 'bcryptjs';
 
-const url = 'libsql://vezapp-db-pinkesh2905.aws-ap-south-1.turso.io';
-const authToken = 'eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCJ9.eyJhIjoicnciLCJpYXQiOjE3ODc1NzIzOTgsImlkIjoiMDFhMDMzOWMtZjQwMS03NjFmLWEyZDAtZTdlNjA3ZmIwOTExIiwia2lkIjoiRnM4blY1VnpSbmdhdXNkQVpVakV5blNtdXk4M1VwNVRmcGZFeVlydDZsQSIsInJpZCI6Ijc4ZjQwNTUzLTY0ZGUtNGE1Yy05NjE0LTdjYjhjMWMzZTViMyJ9.vC8mRhKC_ZKk2vsYxhKRN_C087U1hMarN5NdUm5PZGNLHV9ExSGRfDU3m7zMTOzIlsRkkcDF-cobskmHDaKXDQ';
+const url = process.env.TURSO_DATABASE_URL;
+const authToken = process.env.TURSO_AUTH_TOKEN;
+if (!url || !authToken) {
+  throw new Error('Set TURSO_DATABASE_URL and TURSO_AUTH_TOKEN first. Never write them in this file: the repository can be read by others.');
+}
 
 const adapter = new PrismaLibSql({ url, authToken });
 const prisma = new PrismaClient({ adapter });
 
 async function main() {
+  // This script deletes every question, test and candidate result, and resets the admin password
+  const existing = await prisma.testSession.count();
+  if (existing > 0 && !process.argv.includes('--wipe-candidate-results')) {
+    throw new Error(
+      `Stopped: this database has ${existing} candidate test(s) and this script would delete them. ` +
+        'Add --wipe-candidate-results only if you really want that.'
+    );
+  }
+
   console.log('Connecting to Turso cloud database and seeding...');
 
   // 1. Seed Admin User (username: admin, password: vezapp2026)

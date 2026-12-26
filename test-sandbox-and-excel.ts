@@ -1,5 +1,5 @@
 import { validateCandidateSql, executeInEphemeralSandbox } from './src/lib/sandbox';
-import { normalizeFormula, evaluateCandidateFormula, evaluateBasicFormula } from './src/lib/excel-evaluator';
+import { evaluateCandidateFormula } from './src/lib/excel-evaluator';
 
 async function runTests() {
   console.log('================================================================');

@@ -10,8 +10,16 @@ function getSessionSecret(): string {
   if (secret && secret.length >= 16) {
     return secret;
   }
-  // Safe internal fallback to prevent login crashes if env var is missing/not redeployed
-  return 'vezapp-assessment-production-session-auth-token-key-2026-secure-secret';
+  // No usable SESSION_SECRET: derive one from another private value. Never use a constant here:
+  // this code is on GitHub, so anyone who can read it could sign their own admin cookie.
+  const privateValue = process.env.TURSO_AUTH_TOKEN;
+  if (privateValue) {
+    return crypto.createHash('sha256').update(`vezapp-session:${privateValue}`).digest('hex');
+  }
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('SESSION_SECRET is not set (needs at least 16 characters).');
+  }
+  return 'vezapp-local-development-only-secret';
 }
 
 /**

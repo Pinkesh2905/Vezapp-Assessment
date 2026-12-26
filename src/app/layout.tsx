@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Vezapp - Data Analyst Skill Evaluation Platform",
-  description: "Structured, auto-evaluated skill assessments for MySQL, Excel Formulas, and Power BI / Looker Studio.",
+  description: "Structured, auto-evaluated skill assessments for MySQL, Excel, Looker Studio, logical thinking and use of AI.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

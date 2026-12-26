@@ -8,7 +8,16 @@
 
 import fs from 'fs';
 import path from 'path';
+import { createRequire } from 'module';
 import { QueryExecutionResult } from '@/types/sandbox';
+import {
+  detectStatementType,
+  hasRecursiveCte,
+  registerMySqlFunctions,
+  splitStatements,
+  translateMySql,
+  unsupportedMySqlReason,
+} from '@/lib/mysql-compat';
 
 export type { QueryExecutionResult };
 
@@ -16,8 +25,39 @@ export type { QueryExecutionResult };
 interface SqlJsDatabase {
   run(sql: string): void;
   exec(sql: string): { columns: string[]; values: any[][] }[];
+  prepare(sql: string): SqlJsStatement;
+  create_function(name: string, fn: (...args: any[]) => any): unknown;
   getRowsModified(): number;
   close(): void;
+}
+
+interface SqlJsStatement {
+  step(): boolean;
+  get(): any[];
+  getColumnNames(): string[];
+  free(): boolean;
+}
+
+/** Limits that keep one bad query (e.g. a missing JOIN condition) from freezing the server */
+const MAX_RESULT_ROWS = 1000;
+const MAX_QUERY_MS = 3000;
+
+/** Runs a SELECT. Unlike db.exec(), this keeps the column names when zero rows match. */
+function runSelect(db: SqlJsDatabase, sql: string): { columns: string[]; rows: any[][]; truncated: boolean } {
+  const stmt = db.prepare(sql);
+  try {
+    const columns = stmt.getColumnNames();
+    const rows: any[][] = [];
+    const deadline = Date.now() + MAX_QUERY_MS;
+    while (stmt.step()) {
+      if (rows.length >= MAX_RESULT_ROWS) return { columns, rows, truncated: true };
+      if (Date.now() > deadline) throw new Error('Query took too long and was stopped. Check your JOIN conditions.');
+      rows.push(stmt.get());
+    }
+    return { columns, rows, truncated: false };
+  } finally {
+    stmt.free();
+  }
 }
 
 interface SqlJsStatic {
@@ -45,8 +85,6 @@ function resolveFilePath(relativePathInNodeModules: string, fallbackRelativePath
 
   return path.join(process.cwd(), 'node_modules', relativePathInNodeModules);
 }
-
-import { createRequire } from 'module';
 
 function getSqlEngine(): Promise<SqlJsStatic> {
   if (!sqlEnginePromise) {
@@ -94,18 +132,20 @@ export function validateCandidateSql(sql: string): { valid: boolean; error?: str
     return { valid: false, error: 'Query cannot be empty' };
   }
 
-  // 1. Multi-statement stacking rejection
-  const strippedOfStrings = trimmed.replace(/'(?:''|[^'])*'/g, "''").replace(/"(?:""|[^"])*"/g, '""');
-  const cleanSemicolons = strippedOfStrings.replace(/;\s*$/, ''); // ignore trailing semicolon
-  if (cleanSemicolons.includes(';')) {
+  // 1. Multi-statement stacking rejection (text in quotes and comments is ignored)
+  const statements = splitStatements(trimmed);
+  if (statements.length === 0) {
+    return { valid: false, error: 'Query cannot be empty' };
+  }
+  if (statements.length > 1) {
     return {
       valid: false,
-      error: 'Security Notice: Multiple stacked SQL statements are disallowed. Please submit only a single SQL statement.',
+      error: 'Please submit only one SQL statement. Remove the extra statement(s) after the semicolon.',
     };
   }
 
   // 2. Reject dangerous administrative / pragma patterns
-  const upper = trimmed.toUpperCase();
+  const upper = statements[0].replace(/'(?:''|[^'])*'/g, "''").toUpperCase();
   const dangerousPatterns = [
     /\bPRAGMA\b/i,
     /\bATTACH\s+DATABASE\b/i,
@@ -125,15 +165,12 @@ export function validateCandidateSql(sql: string): { valid: boolean; error?: str
     }
   }
 
-  // 3. Determine statement type
-  let statementType = 'other';
-  if (/^\s*SELECT\b/i.test(trimmed)) statementType = 'select';
-  else if (/^\s*INSERT\b/i.test(trimmed)) statementType = 'insert';
-  else if (/^\s*UPDATE\b/i.test(trimmed)) statementType = 'update';
-  else if (/^\s*DELETE\b/i.test(trimmed)) statementType = 'delete';
-  else if (/^\s*CREATE\s+TABLE\b/i.test(trimmed)) statementType = 'create';
-  else if (/^\s*ALTER\s+TABLE\b/i.test(trimmed)) statementType = 'alter';
-  else if (/^\s*DROP\s+TABLE\b/i.test(trimmed)) statementType = 'drop';
+  if (hasRecursiveCte(trimmed)) {
+    return { valid: false, error: 'Recursive queries (WITH RECURSIVE) are not supported in this practice sandbox.' };
+  }
+
+  // 3. Determine statement type (understands comments, brackets and WITH ... CTEs)
+  const statementType = detectStatementType(trimmed);
 
   return { valid: true, statementType };
 }
@@ -172,34 +209,27 @@ export async function executeInEphemeralSandbox(
     const { schemaSql, seedSql } = getInitSql();
     db.run(schemaSql);
     db.run(seedSql);
+    registerMySqlFunctions(db);
+    const sqliteSql = translateMySql(candidateSql);
 
     const statementType = validation.statementType as any;
 
     if (statementType === 'select') {
-      // Execute SELECT query
-      const res = db.exec(candidateSql);
-
-      let columns: string[] = [];
-      let rows: any[][] = [];
-
-      if (res.length > 0) {
-        columns = res[0].columns;
-        rows = res[0].values;
-      }
+      const { columns, rows, truncated } = runSelect(db, sqliteSql);
 
       return {
         success: true,
         statementType: 'select',
         columns,
         rows,
-        message: `${rows.length} row(s) returned`,
+        message: truncated ? `Showing the first ${rows.length} rows only` : `${rows.length} row(s) returned`,
         executionTimeMs: Date.now() - startTime,
       };
     }
 
     if (statementType === 'insert' || statementType === 'update' || statementType === 'delete') {
       // Execute DML statement
-      db.run(candidateSql);
+      db.run(sqliteSql);
       const changes = db.getRowsModified();
 
       let verificationColumns: string[] | undefined;
@@ -208,14 +238,9 @@ export async function executeInEphemeralSandbox(
       // If verification query provided, run it against modified clone
       if (options?.verificationQuery && options.verificationQuery.trim()) {
         try {
-          const vRes = db.exec(options.verificationQuery);
-          if (vRes.length > 0) {
-            verificationColumns = vRes[0].columns;
-            verificationRows = vRes[0].values;
-          } else {
-            verificationColumns = [];
-            verificationRows = [];
-          }
+          const verified = runSelect(db, translateMySql(options.verificationQuery));
+          verificationColumns = verified.columns;
+          verificationRows = verified.rows;
         } catch {
           // verification query error
         }
@@ -234,7 +259,7 @@ export async function executeInEphemeralSandbox(
 
     if (statementType === 'create' || statementType === 'alter' || statementType === 'drop') {
       // Execute DDL statement
-      db.run(candidateSql);
+      db.run(sqliteSql);
 
       // Check table schema if target table specified or extract table name from query
       let tableInfo: any[] = [];
@@ -272,7 +297,7 @@ export async function executeInEphemeralSandbox(
     }
 
     // Default execution
-    db.run(candidateSql);
+    db.run(sqliteSql);
     return {
       success: true,
       statementType: 'other',
@@ -280,9 +305,14 @@ export async function executeInEphemeralSandbox(
       executionTimeMs: Date.now() - startTime,
     };
   } catch (err: any) {
+    const message = err.message || 'SQL Execution Error';
+    const unsupported = unsupportedMySqlReason(candidateSql, message);
     return {
       success: false,
-      error: err.message || 'SQL Execution Error',
+      unsupported: unsupported || undefined,
+      error: unsupported
+        ? `${unsupported} is valid MySQL but this practice sandbox cannot run it. Try another way, or keep it: the interviewer will review your answer by hand.`
+        : message,
       executionTimeMs: Date.now() - startTime,
     };
   } finally {
@@ -298,11 +328,11 @@ export async function executeInEphemeralSandbox(
 }
 
 function extractTableNameFromDdl(sql: string): string | null {
-  const createMatch = sql.match(/CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([a-zA-Z0-9_]+)/i);
+  const createMatch = sql.match(/CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?`?([a-zA-Z0-9_]+)/i);
   if (createMatch) return createMatch[1];
-  const alterMatch = sql.match(/ALTER\s+TABLE\s+([a-zA-Z0-9_]+)/i);
+  const alterMatch = sql.match(/ALTER\s+TABLE\s+`?([a-zA-Z0-9_]+)/i);
   if (alterMatch) return alterMatch[1];
-  const dropMatch = sql.match(/DROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?([a-zA-Z0-9_]+)/i);
+  const dropMatch = sql.match(/DROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?`?([a-zA-Z0-9_]+)/i);
   if (dropMatch) return dropMatch[1];
   return null;
 }

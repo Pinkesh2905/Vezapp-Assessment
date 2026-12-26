@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { finalizeOverdueSessions } from '@/lib/test-session';
 
 export async function GET() {
   try {
+    await finalizeOverdueSessions();
     const pendingResponses = await db.candidateResponse.findMany({
       where: {
         needsManualReview: true,
@@ -38,6 +40,10 @@ export async function PUT(request: Request) {
 
     if (!responseId) {
       return NextResponse.json({ success: false, error: 'responseId is required' }, { status: 400 });
+    }
+
+    if (manualScore && !['pass', 'partial', 'fail'].includes(manualScore)) {
+      return NextResponse.json({ success: false, error: 'Invalid grade' }, { status: 400 });
     }
 
     const updated = await db.candidateResponse.update({

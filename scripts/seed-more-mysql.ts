@@ -1,8 +1,8 @@
 import { PrismaClient } from '@prisma/client';
 import { PrismaLibSql } from '@prisma/adapter-libsql';
 
-const url = process.env.TURSO_DATABASE_URL || 'libsql://vezapp-db-pinkesh2905.aws-ap-south-1.turso.io';
-const authToken = process.env.TURSO_AUTH_TOKEN || 'eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCJ9.eyJhIjoicnciLCJpYXQiOjE3ODc2NTU3NzEsImlkIjoiMDFhMDMzOWMtZjQwMS03NjFmLWEyZDAtZTdlNjA3ZmIwOTExIiwia2lkIjoiRnM4blY1VnpSbmdhdXNkQVpVakV5blNtdXk4M1VwNVRmcGZFeVlydDZsQSIsInJpZCI6Ijc4ZjQwNTUzLTY0ZGUtNGE1Yy05NjE0LTdjYjhjMWMzZTViMyJ9.E1FG4o3hfCM54j7X_35jipUOiVfET9jRfV0BUL97N1KvCWnxTewHA5v1941OuwZOUugsblt0tRngck4kGGWpAQ';
+const url = process.env.TURSO_DATABASE_URL;
+const authToken = process.env.TURSO_AUTH_TOKEN;
 
 function getClient() {
   if (url && (url.startsWith('libsql://') || url.startsWith('https://'))) {

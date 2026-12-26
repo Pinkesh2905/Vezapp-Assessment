@@ -9,6 +9,7 @@ import { Textarea } from '@/components/ui/Textarea';
 import { ExpectedResultEditor } from './ExpectedResultEditor';
 import { SampleGridEditor } from './SampleGridEditor';
 import { FormulaPatternList } from './FormulaPatternList';
+import { CATEGORIES } from '@/config/categories';
 import { Plus, Trash2, ArrowLeft, Save } from 'lucide-react';
 
 interface QuestionFormProps {
@@ -69,11 +70,14 @@ export const QuestionForm: React.FC<QuestionFormProps> = ({
 
   const handleRemoveOption = (index: number) => {
     if (options.length <= 2) return;
+    if (options[index] === correctAnswer) setCorrectAnswer('');
     setOptions(options.filter((_, i) => i !== index));
   };
 
   const handleOptionChange = (index: number, val: string) => {
     const copy = [...options];
+    // Keep the correct answer in step when its text is edited
+    if (copy[index] === correctAnswer) setCorrectAnswer(val);
     copy[index] = val;
     setOptions(copy);
   };
@@ -127,17 +131,23 @@ export const QuestionForm: React.FC<QuestionFormProps> = ({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6 max-w-4xl mx-auto">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3">
         <Button
           type="button"
           variant="ghost"
           size="sm"
           onClick={() => router.back()}
+          className="w-full sm:w-auto justify-start"
           icon={<ArrowLeft className="w-4 h-4" />}
         >
           Back to Question Bank
         </Button>
-        <Button type="submit" isLoading={loading} icon={<Save className="w-4 h-4" />}>
+        <Button
+          type="submit"
+          isLoading={loading}
+          className="w-full sm:w-auto justify-center"
+          icon={<Save className="w-4 h-4" />}
+        >
           {isEdit ? 'Update Question' : 'Create Question'}
         </Button>
       </div>
@@ -150,17 +160,12 @@ export const QuestionForm: React.FC<QuestionFormProps> = ({
       )}
 
       {/* Primary Classification Card */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5 bg-white p-6 rounded-3xl border border-gray-100/90 shadow-[0_2px_16px_rgba(0,0,0,0.02)]">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5 bg-white p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-gray-100/90 shadow-[0_2px_16px_rgba(0,0,0,0.02)]">
         <Select
           label="Category"
           value={category}
           onChange={(e) => handleCategoryChange(e.target.value)}
-          options={[
-            { label: 'MySQL Theory', value: 'mysql_theory' },
-            { label: 'MySQL Practical', value: 'mysql_practical' },
-            { label: 'Excel Formula', value: 'excel_formula' },
-            { label: 'Power BI / Looker Studio', value: 'powerbi_looker' },
-          ]}
+          options={CATEGORIES.map((c) => ({ label: c.label, value: c.id }))}
         />
 
         <Select
@@ -232,6 +237,7 @@ export const QuestionForm: React.FC<QuestionFormProps> = ({
                   {options.length > 2 && (
                     <button
                       type="button"
+                      aria-label={`Remove option ${idx + 1}`}
                       onClick={() => handleRemoveOption(idx)}
                       className="w-8 h-8 rounded-xl hover:bg-rose-50 text-gray-400 hover:text-rose-600 flex items-center justify-center transition-colors cursor-pointer"
                     >

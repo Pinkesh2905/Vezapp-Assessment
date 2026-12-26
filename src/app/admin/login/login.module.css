@@ -934,8 +934,9 @@
 
   .formInput,
   .loginBtn {
-    height: 38px;
-    font-size: 12.5px;
+    min-height: 44px;
+    height: 44px;
+    font-size: 13px;
   }
 }
 

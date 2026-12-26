@@ -51,3 +51,6 @@ dev.db
 next-env.d.ts
 
 .vercel
+
+# question bank + answers + db backups (never publish: candidates could read the answers)
+/question-bank/

@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { Textarea } from '@/components/ui/Textarea';
+import { QuestionText } from './QuestionText';
 
 interface ShortAnswerQuestionProps {
   questionText: string;
@@ -16,9 +17,7 @@ export const ShortAnswerQuestion: React.FC<ShortAnswerQuestionProps> = ({
 }) => {
   return (
     <div className="space-y-6">
-      <h2 className="text-base font-semibold text-gray-900 leading-relaxed select-none">
-        {questionText}
-      </h2>
+      <QuestionText text={questionText} />
 
       <Textarea
         value={answer}

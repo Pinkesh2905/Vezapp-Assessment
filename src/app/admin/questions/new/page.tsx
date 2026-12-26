@@ -7,7 +7,7 @@ export default function NewQuestionPage() {
       <div>
         <h1 className="text-xl font-bold text-gray-900">Add New Question</h1>
         <p className="text-xs text-gray-500 mt-1">
-          Create a new assessment question for MySQL, Excel, or Power BI.
+          Create a new assessment question for any section of the test.
         </p>
       </div>
 

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { executeInEphemeralSandbox } from '@/lib/sandbox';
+import { answerBlockedReason, findSession } from '@/lib/test-session';
 
 const MAX_QUERY_ATTEMPTS = 20;
 
@@ -8,32 +9,36 @@ export async function POST(request: Request) {
   try {
     const { accessCode, questionId, sql } = await request.json();
 
-    if (!accessCode || !questionId || sql === undefined) {
+    if (!accessCode || typeof questionId !== 'string' || typeof sql !== 'string') {
       return NextResponse.json(
         { success: false, error: 'Missing accessCode, questionId, or sql query' },
         { status: 400 }
       );
     }
 
-    const session = await db.testSession.findUnique({
-      where: { accessCode },
-    });
+    const session = await findSession(String(accessCode));
 
     if (!session) {
       return NextResponse.json({ success: false, error: 'Session not found' }, { status: 404 });
     }
 
-    if (session.isLocked || session.status === 'completed') {
-      return NextResponse.json({ success: false, error: 'Assessment is already submitted and locked' }, { status: 403 });
+    const blocked = answerBlockedReason(session);
+    if (blocked) {
+      return NextResponse.json({ success: false, error: blocked }, { status: 403 });
     }
 
     // Fetch question to check verification query if needed
-    const question = await db.question.findUnique({
-      where: { id: questionId },
+    const testQuestion = await db.testQuestion.findUnique({
+      where: { testTemplateId_questionId: { testTemplateId: session.testTemplateId, questionId } },
+      include: { question: true },
     });
+    const question = testQuestion?.question;
+    if (!question || question.category !== 'mysql_practical') {
+      return NextResponse.json({ success: false, error: 'Question is not part of this test' }, { status: 400 });
+    }
 
     // Check candidate query attempts rate limit
-    let currentResponse = await db.candidateResponse.findUnique({
+    const currentResponse = await db.candidateResponse.findUnique({
       where: {
         sessionId_questionId: {
           sessionId: session.id,
@@ -58,7 +63,7 @@ export async function POST(request: Request) {
 
     // Execute in fresh ephemeral SQLite clone
     const result = await executeInEphemeralSandbox(sql, {
-      verificationQuery: question?.verificationQuery,
+      verificationQuery: question.verificationQuery,
     });
 
     // Increment attempts and update candidate response answer

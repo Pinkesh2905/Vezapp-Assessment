@@ -1,33 +1,20 @@
 /**
- * Excel Formula Evaluator and Pattern Matcher
- * 
- * Strict Scope: Exactly 7 Approved Functions:
- * 1. SUM
- * 2. AVERAGE
- * 3. COUNT
- * 4. MAX
- * 5. MIN
- * 6. IF
- * 7. VLOOKUP
- * 
- * Any function outside this approved list (e.g., FORECAST.ETS, XLOOKUP, INDEX, MATCH)
- * strictly falls through to needsManualReview = true with NO auto-scoring.
+ * Excel formula grading.
+ *
+ * 1. Same text as an accepted formula (ignoring spaces, $ and case)        → pass
+ * 2. Otherwise calculate the candidate formula and the model formula on the
+ *    sample grid AND on shuffled copies of it:
+ *      same everywhere                                                     → pass
+ *      right on the sample, different on the copies (typed-in result etc.) → manual review
+ *      different on the sample                                             → fail
+ * 3. Anything the engine cannot calculate                                  → manual review
  */
-
-export const APPROVED_EXCEL_FUNCTIONS = [
-  'SUM',
-  'AVERAGE',
-  'COUNT',
-  'MAX',
-  'MIN',
-  'IF',
-  'VLOOKUP',
-] as const;
+import { calculate, gridToSheet, gridVariants, isExcelError, sameValue, showValue, UnsupportedFormula, type Grid } from '@/lib/excel-engine';
 
 export interface ExcelEvaluationResult {
   passed: boolean;
   needsManualReview: boolean;
-  evaluatedValue?: any;
+  evaluatedValue?: string;
   matchedPattern?: string;
   reason?: string;
 }
@@ -81,167 +68,17 @@ export function normalizeFormula(formula: string): string {
   return clean.trim();
 }
 
-/**
- * Extracts the primary function name from a formula (e.g. "=SUM(B2:B10)" -> "SUM").
- */
-export function extractFunctionName(formula: string): string | null {
-  const normalized = normalizeFormula(formula);
-  const match = normalized.match(/^([A-Z_][A-Z0-9_.]*)\s*\(/);
-  return match ? match[1] : null;
-}
-
-/**
- * Checks whether the formula uses only functions in the approved 7-function scope.
- */
-export function isApprovedFunction(functionName: string | null): boolean {
-  if (!functionName) return false;
-  return APPROVED_EXCEL_FUNCTIONS.includes(functionName as any);
-}
-
-/**
- * Parses grid cell reference (e.g. "B2") into 0-indexed row & column for the sample grid.
- */
-function parseCellCoord(coord: string): { row: number; col: number } | null {
-  const match = coord.toUpperCase().match(/^([A-Z]+)([0-9]+)$/);
-  if (!match) return null;
-  const colLetter = match[1];
-  const rowNum = parseInt(match[2], 10);
-
-  let col = 0;
-  for (let i = 0; i < colLetter.length; i++) {
-    col = col * 26 + (colLetter.charCodeAt(i) - 64);
-  }
-  col -= 1;
-
-  // Grid rows are 1-indexed in Excel (row 1 is header, row 2 is data index 0)
-  const row = rowNum - 2;
-  return { row, col };
-}
-
-/**
- * Extracts range of values from grid data (e.g. "B2:B6").
- */
-function getRangeValues(rangeStr: string, gridRows: any[][]): any[] {
-  const parts = rangeStr.split(':');
-  if (parts.length === 1) {
-    const c = parseCellCoord(parts[0]);
-    if (c && gridRows[c.row] && gridRows[c.row][c.col] !== undefined) {
-      return [gridRows[c.row][c.col]];
-    }
-    return [];
-  }
-
-  const start = parseCellCoord(parts[0]);
-  const end = parseCellCoord(parts[1]);
-  if (!start || !end) return [];
-
-  const values: any[] = [];
-  const minRow = Math.min(start.row, end.row);
-  const maxRow = Math.max(start.row, end.row);
-  const minCol = Math.min(start.col, end.col);
-  const maxCol = Math.max(start.col, end.col);
-
-  for (let r = minRow; r <= maxRow; r++) {
-    if (gridRows[r]) {
-      for (let c = minCol; c <= maxCol; c++) {
-        if (gridRows[r][c] !== undefined) {
-          values.push(gridRows[r][c]);
-        }
-      }
-    }
-  }
-  return values;
-}
-
-/**
- * Evaluates the 7 approved basic functions against sample grid data.
- */
-export function evaluateBasicFormula(normalizedFormula: string, gridRows: any[][]): any | null {
+function parseJson<T>(json?: string | null): T | null {
+  if (!json) return null;
   try {
-    // 1. SUM(range)
-    const sumMatch = normalizedFormula.match(/^SUM\(([A-Z0-9:]+)\)$/i);
-    if (sumMatch) {
-      const vals = getRangeValues(sumMatch[1], gridRows).map(Number).filter((v) => !isNaN(v));
-      return vals.reduce((a, b) => a + b, 0);
-    }
-
-    // 2. AVERAGE(range)
-    const avgMatch = normalizedFormula.match(/^AVERAGE\(([A-Z0-9:]+)\)$/i);
-    if (avgMatch) {
-      const vals = getRangeValues(avgMatch[1], gridRows).map(Number).filter((v) => !isNaN(v));
-      return vals.length > 0 ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
-    }
-
-    // 3. COUNT(range)
-    const countMatch = normalizedFormula.match(/^COUNT\(([A-Z0-9:]+)\)$/i);
-    if (countMatch) {
-      const vals = getRangeValues(countMatch[1], gridRows).map(Number).filter((v) => !isNaN(v));
-      return vals.length;
-    }
-
-    // 4. MAX(range)
-    const maxMatch = normalizedFormula.match(/^MAX\(([A-Z0-9:]+)\)$/i);
-    if (maxMatch) {
-      const vals = getRangeValues(maxMatch[1], gridRows).map(Number).filter((v) => !isNaN(v));
-      return vals.length > 0 ? Math.max(...vals) : 0;
-    }
-
-    // 5. MIN(range)
-    const minMatch = normalizedFormula.match(/^MIN\(([A-Z0-9:]+)\)$/i);
-    if (minMatch) {
-      const vals = getRangeValues(minMatch[1], gridRows).map(Number).filter((v) => !isNaN(v));
-      return vals.length > 0 ? Math.min(...vals) : 0;
-    }
-
-    // 6. IF(cond, trueVal, falseVal)
-    const ifMatch = normalizedFormula.match(/^IF\((.+?),([^,]+),([^,]+)\)$/i);
-    if (ifMatch) {
-      const cond = ifMatch[1];
-      const trueVal = ifMatch[2].replace(/^"|"$/g, '');
-      const falseVal = ifMatch[3].replace(/^"|"$/g, '');
-      return { type: 'if_statement', cond, trueVal, falseVal };
-    }
-
-    // 7. VLOOKUP(lookupVal, tableRange, colIdx, [exactMatch])
-    const vlookupMatch = normalizedFormula.match(/^VLOOKUP\((.+?),([A-Z0-9:]+),([0-9]+)(?:,(FALSE|TRUE|0|1))?\)$/i);
-    if (vlookupMatch) {
-      const lookupVal = vlookupMatch[1].replace(/^"|"$/g, '');
-      const tableRange = vlookupMatch[2];
-      const colIdx = parseInt(vlookupMatch[3], 10);
-      const isExact = vlookupMatch[4] === 'FALSE' || vlookupMatch[4] === '0' || !vlookupMatch[4];
-
-      const parts = tableRange.split(':');
-      if (parts.length === 2) {
-        const start = parseCellCoord(parts[0]);
-        const end = parseCellCoord(parts[1]);
-        if (start && end) {
-          const minRow = Math.min(start.row, end.row);
-          const maxRow = Math.max(start.row, end.row);
-          const lookupCol = start.col;
-          const targetCol = start.col + (colIdx - 1);
-
-          for (let r = minRow; r <= maxRow; r++) {
-            if (gridRows[r]) {
-              const cellVal = String(gridRows[r][lookupCol]).trim().toLowerCase();
-              const searchVal = lookupVal.trim().toLowerCase();
-              if (cellVal === searchVal) {
-                return gridRows[r][targetCol] !== undefined ? gridRows[r][targetCol] : null;
-              }
-            }
-          }
-        }
-      }
-      return { type: 'vlookup_statement', lookupVal, tableRange, colIdx, isExact };
-    }
-
-    return null;
+    return JSON.parse(json) as T;
   } catch {
     return null;
   }
 }
 
 /**
- * Validates candidate Excel formula against acceptable patterns and evaluation logic.
+ * Validates a candidate's Excel formula against the accepted formulas and the sample grid.
  */
 export function evaluateCandidateFormula(
   candidateFormula: string | null | undefined,
@@ -252,89 +89,58 @@ export function evaluateCandidateFormula(
     return { passed: false, needsManualReview: false, reason: 'Empty formula submitted' };
   }
 
+  const parsed = parseJson<string[]>(acceptablePatternsJson);
+  const accepted = Array.isArray(parsed) ? parsed.filter((p) => typeof p === 'string' && p.trim()) : [];
   const normalizedCandidate = normalizeFormula(candidateFormula);
-  const functionName = extractFunctionName(candidateFormula);
 
-  // 1. SCOPE GUARD: If the formula uses a function outside the 7 approved functions,
-  // it MUST route directly to needsManualReview = true (no partial scoring or false evaluation).
-  if (functionName && !isApprovedFunction(functionName)) {
-    return {
-      passed: false,
-      needsManualReview: true,
-      reason: `Function '${functionName}' is outside the 7 auto-evaluated functions (SUM, AVERAGE, COUNT, MAX, MIN, IF, VLOOKUP). Routed to interviewer for manual grading.`,
-    };
+  const match = accepted.find((p) => normalizeFormula(p) === normalizedCandidate);
+  if (match) {
+    return { passed: true, needsManualReview: false, matchedPattern: match, reason: 'Matches an accepted formula' };
   }
 
-  // 2. Check against acceptable patterns list
-  let acceptableList: string[] = [];
-  if (acceptablePatternsJson) {
-    try {
-      const parsed = JSON.parse(acceptablePatternsJson);
-      if (Array.isArray(parsed)) {
-        acceptableList = parsed.map((p) => normalizeFormula(p));
-      }
-    } catch {
-      // ignore
-    }
-  }
-
-  for (const pattern of acceptableList) {
-    if (normalizedCandidate === pattern) {
-      return {
-        passed: true,
-        needsManualReview: false,
-        matchedPattern: pattern,
-        reason: 'Matched acceptable formula pattern',
-      };
-    }
-  }
-
-  // 3. Grid-based output evaluation if sample grid data is available
-  if (sampleGridDataJson) {
-    try {
-      const grid = JSON.parse(sampleGridDataJson);
-      const gridRows = grid.rows || [];
-
-      // Calculate expected values for all acceptable patterns
-      let matchedAnyExpected = false;
-      let evaluatedCandidateVal: any = null;
-
-      for (const pattern of acceptableList) {
-        const expectedVal = evaluateBasicFormula(pattern, gridRows);
-        const candidateVal = evaluateBasicFormula(normalizedCandidate, gridRows);
-        evaluatedCandidateVal = candidateVal;
-
-        if (expectedVal !== null && candidateVal !== null) {
-          if (JSON.stringify(expectedVal) === JSON.stringify(candidateVal)) {
-            matchedAnyExpected = true;
-            return {
-              passed: true,
-              needsManualReview: false,
-              evaluatedValue: candidateVal,
-              reason: 'Formula evaluated to the correct expected output',
-            };
-          }
-        }
-      }
-
-      // If formula evaluated cleanly with an approved function, but produced an INCORRECT result
-      if (evaluatedCandidateVal !== null && !matchedAnyExpected) {
-        return {
-          passed: false,
-          needsManualReview: false,
-          evaluatedValue: evaluatedCandidateVal,
-          reason: 'Formula evaluated to an incorrect output / wrong range or criteria.',
-        };
-      }
-    } catch {
-      // ignore eval error
-    }
-  }
-
-  // 4. Fallback: If syntax cannot be parsed or matched, flag for human manual review
-  return {
+  const review = (reason: string, evaluatedValue?: string): ExcelEvaluationResult => ({
     passed: false,
     needsManualReview: true,
-    reason: 'Formula syntax did not match standard patterns; routed to interviewer for manual grading.',
-  };
+    evaluatedValue,
+    reason,
+  });
+
+  const grid = parseJson<Grid>(sampleGridDataJson);
+  if (!grid?.rows || !grid.headers || accepted.length === 0) {
+    return review('No sample grid or model formula to check against');
+  }
+
+  // First accepted formula that gives a real value on the sample grid is the model answer
+  const sheet = gridToSheet(grid);
+  const model = accepted.find((p) => {
+    try {
+      return !isExcelError(calculate(p, sheet));
+    } catch {
+      return false;
+    }
+  });
+  if (!model) return review('Model formula could not be calculated on the sample grid');
+
+  try {
+    const expected = calculate(model, sheet);
+    const actual = calculate(candidateFormula, sheet);
+    const shown = showValue(actual);
+    if (!sameValue(expected, actual)) {
+      return {
+        passed: false,
+        needsManualReview: false,
+        evaluatedValue: shown,
+        reason: `Formula gives ${shown}, expected ${showValue(expected)}`,
+      };
+    }
+    const general = gridVariants(grid).every((v) => {
+      const s = gridToSheet(v);
+      return sameValue(calculate(model, s), calculate(candidateFormula, s));
+    });
+    return general
+      ? { passed: true, needsManualReview: false, evaluatedValue: shown, reason: `Formula gives the expected result (${shown})` }
+      : review(`Gives the right result (${shown}) on the sample, but a different one when the data changes. Check for typed-in values or a wrong range.`, shown);
+  } catch (e) {
+    return review(e instanceof UnsupportedFormula ? `Could not calculate automatically: ${e.message}` : 'Could not calculate automatically');
+  }
 }

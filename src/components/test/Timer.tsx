@@ -1,43 +1,34 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Clock, AlertTriangle } from 'lucide-react';
 
 interface TimerProps {
-  timeLimitMinutes: number;
-  startedAt?: string | null;
+  /** Seconds left according to the server, so a wrong clock on the candidate's computer does not matter */
+  remainingSeconds: number;
   onTimeExpired: () => void;
 }
 
-export const Timer: React.FC<TimerProps> = ({
-  timeLimitMinutes,
-  startedAt,
-  onTimeExpired,
-}) => {
-  const calculateRemaining = () => {
-    if (!startedAt) return timeLimitMinutes * 60;
-    const startMs = new Date(startedAt).getTime();
-    const nowMs = Date.now();
-    const elapsedSeconds = Math.floor((nowMs - startMs) / 1000);
-    const totalSeconds = timeLimitMinutes * 60;
-    const remaining = totalSeconds - elapsedSeconds;
-    return remaining > 0 ? remaining : 0;
-  };
+export const Timer: React.FC<TimerProps> = ({ remainingSeconds, onTimeExpired }) => {
+  const [deadline] = useState(() => Date.now() + remainingSeconds * 1000);
+  const [secondsLeft, setSecondsLeft] = useState(remainingSeconds);
+  const expireRef = useRef(onTimeExpired);
 
-  const [secondsLeft, setSecondsLeft] = useState<number>(calculateRemaining);
+  useEffect(() => {
+    expireRef.current = onTimeExpired;
+  });
 
   useEffect(() => {
     const interval = setInterval(() => {
-      const remaining = calculateRemaining();
-      setSecondsLeft(remaining);
-      if (remaining <= 0) {
+      const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      setSecondsLeft(left);
+      if (left <= 0) {
         clearInterval(interval);
-        onTimeExpired();
+        expireRef.current();
       }
     }, 1000);
-
     return () => clearInterval(interval);
-  }, [startedAt, timeLimitMinutes]);
+  }, [deadline]);
 
   const minutes = Math.floor(secondsLeft / 60);
   const seconds = secondsLeft % 60;

@@ -14,7 +14,7 @@ function compareRowArrays(candidateRows: any[][], expectedRows: any[][], orderSe
     row.map((cell) => {
       if (cell === null || cell === undefined) return 'NULL';
       const num = Number(cell);
-      if (!isNaN(num) && typeof cell !== 'boolean') {
+      if (!isNaN(num) && typeof cell !== 'boolean' && String(cell).trim() !== '') {
         // Round floats to 2 decimal places for comparison tolerance
         return Number(num.toFixed(2));
       }
@@ -48,7 +48,18 @@ function compareRowArrays(candidateRows: any[][], expectedRows: any[][], orderSe
 }
 
 /**
+ * If the candidate returned the right columns in a different order, put them in the expected order.
+ * Returns null when the column names are not the same set.
+ */
+function reorderColumns(rows: any[][], actualCols: string[], expectedCols: string[]): any[][] | null {
+  if (new Set(actualCols).size !== actualCols.length) return null;
+  const idx = expectedCols.map((c) => actualCols.indexOf(c));
+  return idx.includes(-1) ? null : rows.map((r) => idx.map((i) => r[i]));
+}
+
+/**
  * Scores a candidate's practical SQL query.
+ * 'review' = valid MySQL that the SQLite sandbox cannot run, so a human must decide.
  */
 export async function scoreSqlQuery(
   candidateSql: string | null | undefined,
@@ -59,7 +70,7 @@ export async function scoreSqlQuery(
     expectedSchema?: string | null;
     orderSensitive?: boolean;
   }
-): Promise<{ score: 'pass' | 'fail'; queryResult: QueryExecutionResult; details?: string }> {
+): Promise<{ score: 'pass' | 'fail' | 'review'; queryResult: QueryExecutionResult; details?: string }> {
   if (!candidateSql || !candidateSql.trim()) {
     return {
       score: 'fail',
@@ -75,9 +86,20 @@ export async function scoreSqlQuery(
 
   if (!execResult.success) {
     return {
-      score: 'fail',
+      score: execResult.unsupported ? 'review' : 'fail',
       queryResult: execResult,
       details: `Execution error: ${execResult.error}`,
+    };
+  }
+
+  // The answer must be the kind of statement that was asked for. Without this check a plain SELECT
+  // that types out the expected rows would pass an UPDATE question.
+  const wanted = question.expectedStatementType || 'select';
+  if (execResult.statementType !== wanted) {
+    return {
+      score: 'fail',
+      queryResult: execResult,
+      details: `Expected a ${wanted.toUpperCase()} statement, got ${(execResult.statementType || 'other').toUpperCase()}`,
     };
   }
 
@@ -85,7 +107,7 @@ export async function scoreSqlQuery(
   if (execResult.statementType === 'create' || execResult.statementType === 'alter') {
     if (question.expectedSchema) {
       try {
-        const expectedCols = JSON.parse(question.expectedSchema);
+        const expectedCols = typeof question.expectedSchema === 'string' ? JSON.parse(question.expectedSchema) : question.expectedSchema;
         if (Array.isArray(expectedCols) && execResult.tableSchema) {
           const actualColNames = execResult.tableSchema.map((c) => c.name.toLowerCase());
           const allFound = expectedCols.every((ec: any) =>
@@ -126,7 +148,10 @@ export async function scoreSqlQuery(
       }
 
       // Row values comparison
-      const rowsMatch = compareRowArrays(actualRows, expectedRows, !!question.orderSensitive);
+      const reordered = reorderColumns(actualRows, actualCols, expectedCols);
+      const rowsMatch =
+        compareRowArrays(actualRows, expectedRows, !!question.orderSensitive) ||
+        (reordered !== null && compareRowArrays(reordered, expectedRows, !!question.orderSensitive));
 
       return {
         score: rowsMatch ? 'pass' : 'fail',
@@ -145,6 +170,56 @@ export async function scoreSqlQuery(
   return { score: 'pass', queryResult: execResult };
 }
 
+type GradableQuestion = {
+  category: string;
+  questionType: string;
+  correctAnswer: string | null;
+  expectedResultSet: string | null;
+  expectedStatementType: string | null;
+  verificationQuery: string | null;
+  expectedSchema: string | null;
+  orderSensitive: boolean;
+  acceptableFormulas: string | null;
+  sampleGridData: string | null;
+};
+
+export interface Grade {
+  autoScore: 'pass' | 'fail' | null;
+  needsManualReview: boolean;
+  queryOutput?: string | null;
+}
+
+/** Grades one answer. Blank answers always fail and never land in the manual grading queue. */
+export async function gradeAnswer(q: GradableQuestion, answer: string | null | undefined): Promise<Grade> {
+  if (!answer || !answer.trim()) return { autoScore: 'fail', needsManualReview: false };
+
+  if (q.questionType === 'mcq') {
+    const norm = (v: string | null) => (v || '').trim().toLowerCase();
+    return { autoScore: q.correctAnswer && norm(answer) === norm(q.correctAnswer) ? 'pass' : 'fail', needsManualReview: false };
+  }
+
+  if (q.category === 'mysql_practical') {
+    const sql = await scoreSqlQuery(answer, q);
+    return {
+      autoScore: sql.score === 'review' ? null : sql.score,
+      needsManualReview: sql.score === 'review',
+      queryOutput: JSON.stringify({ ...sql.queryResult, gradeNote: sql.details }),
+    };
+  }
+
+  if (q.category === 'excel_formula') {
+    const excel = evaluateCandidateFormula(answer, q.acceptableFormulas, q.sampleGridData);
+    return {
+      autoScore: excel.passed ? 'pass' : excel.needsManualReview ? null : 'fail',
+      needsManualReview: excel.needsManualReview,
+      queryOutput: JSON.stringify({ success: true, gradeNote: excel.reason }),
+    };
+  }
+
+  // Free-text answers are always graded by a person
+  return { autoScore: null, needsManualReview: true };
+}
+
 /**
  * Scores an entire candidate session upon submission.
  */
@@ -154,66 +229,28 @@ export async function scoreSession(sessionId: string) {
     include: { question: true },
   });
 
-  for (const resp of responses) {
-    const q = resp.question;
-    let autoScore: 'pass' | 'fail' | null = null;
-    let needsManualReview = false;
-    let queryOutput = resp.queryOutput;
-
-    if (q.questionType === 'mcq') {
-      if (resp.answer && q.correctAnswer) {
-        autoScore =
-          resp.answer.trim().toLowerCase() === q.correctAnswer.trim().toLowerCase()
-            ? 'pass'
-            : 'fail';
-      } else {
-        autoScore = 'fail';
-      }
-    } else if (q.questionType === 'short_answer') {
-      // Free-text theory questions always routed to manual grading
-      needsManualReview = true;
-      autoScore = null;
-    } else if (q.category === 'mysql_practical') {
-      // Score Practical MySQL query
-      const sqlScore = await scoreSqlQuery(resp.answer, {
-        expectedResultSet: q.expectedResultSet,
-        expectedStatementType: q.expectedStatementType,
-        verificationQuery: q.verificationQuery,
-        expectedSchema: q.expectedSchema,
-        orderSensitive: q.orderSensitive,
-      });
-
-      autoScore = sqlScore.score;
-      queryOutput = JSON.stringify(sqlScore.queryResult);
-      needsManualReview = false;
-    } else if (q.category === 'excel_formula') {
-      // Score Excel formula
-      const excelScore = evaluateCandidateFormula(
-        resp.answer,
-        q.acceptableFormulas,
-        q.sampleGridData
-      );
-
-      if (excelScore.passed) {
-        autoScore = 'pass';
-        needsManualReview = false;
-      } else if (excelScore.needsManualReview) {
-        autoScore = null;
-        needsManualReview = true;
-      } else {
-        autoScore = 'fail';
-        needsManualReview = false;
-      }
+  const gradeOne = async (resp: (typeof responses)[number]) => {
+    let grade: Grade;
+    try {
+      grade = await gradeAnswer(resp.question, resp.answer);
+    } catch (err) {
+      // One broken question must not leave the rest of the test unscored
+      console.error('Auto-scoring failed for response', resp.id, err);
+      grade = { autoScore: null, needsManualReview: true };
     }
-
     await db.candidateResponse.update({
       where: { id: resp.id },
       data: {
-        isAutoGraded: autoScore !== null,
-        autoScore,
-        needsManualReview,
-        queryOutput,
+        isAutoGraded: grade.autoScore !== null,
+        autoScore: grade.autoScore,
+        needsManualReview: grade.needsManualReview,
+        ...(grade.queryOutput !== undefined ? { queryOutput: grade.queryOutput } : {}),
       },
     });
+  };
+
+  // Small batches: quick on a remote database without flooding it
+  for (let i = 0; i < responses.length; i += 6) {
+    await Promise.all(responses.slice(i, i + 6).map(gradeOne));
   }
 }

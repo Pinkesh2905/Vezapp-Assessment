@@ -2,8 +2,11 @@ import { createClient } from '@libsql/client';
 import bcrypt from 'bcryptjs';
 import { nanoid } from 'nanoid';
 
-const url = 'libsql://vezapp-db-pinkesh2905.aws-ap-south-1.turso.io';
-const authToken = 'eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCJ9.eyJhIjoicnciLCJpYXQiOjE3ODc1NzIzOTgsImlkIjoiMDFhMDMzOWMtZjQwMS03NjFmLWEyZDAtZTdlNjA3ZmIwOTExIiwia2lkIjoiRnM4blY1VnpSbmdhdXNkQVpVakV5blNtdXk4M1VwNVRmcGZFeVlydDZsQSIsInJpZCI6Ijc4ZjQwNTUzLTY0ZGUtNGE1Yy05NjE0LTdjYjhjMWMzZTViMyJ9.vC8mRhKC_ZKk2vsYxhKRN_C087U1hMarN5NdUm5PZGNLHV9ExSGRfDU3m7zMTOzIlsRkkcDF-cobskmHDaKXDQ';
+const url = process.env.TURSO_DATABASE_URL;
+const authToken = process.env.TURSO_AUTH_TOKEN;
+if (!url || !authToken) {
+  throw new Error('Set TURSO_DATABASE_URL and TURSO_AUTH_TOKEN first. Never write them in this file: the repository can be read by others.');
+}
 
 const client = createClient({ url, authToken });
 

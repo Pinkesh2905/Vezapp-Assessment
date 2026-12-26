@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { validateQuestion } from '@/lib/validate-question';
 
 export async function GET(request: Request) {
   try {
@@ -54,11 +55,9 @@ export async function POST(request: Request) {
       orderSensitive,
     } = body;
 
-    if (!category || !questionType || !difficulty || !questionText) {
-      return NextResponse.json(
-        { success: false, error: 'Category, question type, difficulty, and question text are required' },
-        { status: 400 }
-      );
+    const invalid = validateQuestion(body);
+    if (invalid) {
+      return NextResponse.json({ success: false, error: invalid }, { status: 400 });
     }
 
     const question = await db.question.create({

@@ -1,8 +1,11 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { CATEGORY_IDS } from '@/config/categories';
+import { finalizeOverdueSessions } from '@/lib/test-session';
 
 export async function GET(request: Request) {
   try {
+    await finalizeOverdueSessions();
     const { searchParams } = new URL(request.url);
     const templateId = searchParams.get('templateId');
     const status = searchParams.get('status');
@@ -22,12 +25,12 @@ export async function GET(request: Request) {
         testTemplate: {
           include: {
             testQuestions: {
-              include: { question: true },
+              include: { question: { select: { category: true } } },
             },
           },
         },
         responses: {
-          include: { question: true },
+          include: { question: { select: { category: true } } },
         },
       },
     });
@@ -38,12 +41,9 @@ export async function GET(request: Request) {
       let passedCount = 0;
       let pendingReviewCount = 0;
 
-      const sectionScores: Record<string, { total: number; passed: number }> = {
-        mysql_theory: { total: 0, passed: 0 },
-        mysql_practical: { total: 0, passed: 0 },
-        excel_formula: { total: 0, passed: 0 },
-        powerbi_looker: { total: 0, passed: 0 },
-      };
+      const sectionScores: Record<string, { total: number; passed: number }> = Object.fromEntries(
+        CATEGORY_IDS.map((id) => [id, { total: 0, passed: 0 }])
+      );
 
       // Tally total questions configured per section
       s.testTemplate?.testQuestions.forEach((tq: any) => {

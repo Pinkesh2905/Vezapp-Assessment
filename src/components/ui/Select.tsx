@@ -120,7 +120,7 @@ export const Select: React.FC<SelectProps> = ({
                   title={opt.label}
                   onClick={() => handleSelect(opt.value)}
                   className={clsx(
-                    'w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl text-left transition-colors flex items-center justify-between group cursor-pointer border',
+                    'w-full min-h-[44px] sm:min-h-[38px] px-3.5 py-2 text-xs sm:text-sm rounded-xl text-left transition-colors flex items-center justify-between group cursor-pointer border',
                     isSelected
                       ? 'bg-teal-50 text-[#089C9A] font-semibold border-teal-200/80'
                       : 'text-gray-700 bg-transparent border-transparent font-medium hover:bg-gray-100/80 hover:text-gray-900'

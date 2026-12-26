@@ -6,6 +6,7 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Select } from '@/components/ui/Select';
+import { getCategory } from '@/config/categories';
 import { 
   ArrowLeft, 
   Printer, 
@@ -112,6 +113,7 @@ export default function CandidateReportPage({
     else if (isPartial) passedCount += 0.5;
   });
 
+  const pendingCount = session.responses.filter((r: any) => r.needsManualReview && r.manualScore === null).length;
   const overallPercentage = totalQuestions > 0 ? Math.round((passedCount / totalQuestions) * 100) : 0;
 
   // Time taken
@@ -121,60 +123,52 @@ export default function CandidateReportPage({
     timeTakenMinutes = Math.max(1, Math.round(diffMs / (1000 * 60)));
   }
 
-  const getQuestionSectionBadge = (cat: string) => {
-    switch (cat) {
-      case 'mysql_theory':
-        return <Badge variant="blue" size="sm">MySQL Theory</Badge>;
-      case 'mysql_practical':
-        return <Badge variant="teal" size="sm">MySQL Practical</Badge>;
-      case 'excel_formula':
-        return <Badge variant="amber" size="sm">Excel Formula</Badge>;
-      case 'powerbi_looker':
-        return <Badge variant="purple" size="sm">Power BI / Looker</Badge>;
-      default:
-        return <Badge variant="gray" size="sm">{cat}</Badge>;
-    }
-  };
+  const getQuestionSectionBadge = (cat: string) => (
+    <Badge variant={getCategory(cat).badge} size="sm">{getCategory(cat).label}</Badge>
+  );
 
   return (
     <div className="space-y-8 max-w-5xl mx-auto">
       {/* Navigation Top Bar */}
-      <div className="flex items-center justify-between">
-        <Link href="/admin/results">
-          <Button variant="ghost" size="sm" icon={<ArrowLeft className="w-4 h-4" />}>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <Link href="/admin/results" className="w-full sm:w-auto">
+          <Button variant="ghost" size="sm" className="w-full sm:w-auto justify-start sm:justify-center" icon={<ArrowLeft className="w-4 h-4" />}>
             Back to Results Dashboard
           </Button>
         </Link>
-        <Link href={`/admin/candidates/${session.id}/print`} target="_blank">
-          <Button variant="outline" size="sm" icon={<Printer className="w-4 h-4" />}>
+        <Link href={`/admin/candidates/${session.id}/print`} target="_blank" className="w-full sm:w-auto">
+          <Button variant="outline" size="sm" className="w-full sm:w-auto justify-center" icon={<Printer className="w-4 h-4" />}>
             Print / Export PDF Report
           </Button>
         </Link>
       </div>
 
       {/* Candidate Overview Header Card */}
-      <div className="bg-white rounded-3xl border border-gray-100/90 shadow-[0_2px_18px_rgba(0,0,0,0.03)] p-6 sm:p-8">
+      <div className="bg-white rounded-2xl sm:rounded-3xl border border-gray-100/90 shadow-[0_2px_18px_rgba(0,0,0,0.03)] p-4 sm:p-8">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 border-b border-gray-100 pb-6">
           <div>
             <span className="text-xs font-bold uppercase tracking-wider text-[#089C9A] bg-[#E7FAF7] px-3 py-1 rounded-full">
               Candidate Evaluation Report
             </span>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-950 mt-3">{session.candidateName}</h1>
+            <h1 className="text-xl sm:text-3xl font-extrabold text-gray-950 mt-3">{session.candidateName}</h1>
             <p className="text-xs sm:text-sm text-gray-400 font-medium mt-1">
               {session.candidateEmail || 'No email provided'} • Role: <strong className="text-gray-800">{session.roleAppliedFor || 'Data Analyst'}</strong>
             </p>
           </div>
 
-          <div className="flex items-center gap-6">
-            <div className="text-right">
+          <div className="flex items-center justify-between sm:justify-end gap-4 sm:gap-6 w-full md:w-auto">
+            <div>
               <span className="text-xs text-gray-400 font-semibold uppercase tracking-wider">Overall Score</span>
-              <p className="text-3xl font-extrabold text-gray-950 font-mono mt-0.5">
+              <p className="text-2xl sm:text-3xl font-extrabold text-gray-950 font-mono mt-0.5">
                 {overallPercentage}%{' '}
                 <span className="text-xs text-gray-400 font-sans font-medium">({passedCount}/{totalQuestions})</span>
               </p>
+              {pendingCount > 0 && (
+                <p className="text-xs font-bold text-amber-700 mt-0.5">{pendingCount} answer(s) still to grade</p>
+              )}
             </div>
 
-            <div className="h-12 w-px bg-gray-100 hidden sm:block" />
+            <div className="h-12 w-px bg-gray-100" />
 
             <div className="text-right">
               <span className="text-xs text-gray-400 font-semibold uppercase tracking-wider">Time Taken</span>
@@ -196,7 +190,7 @@ export default function CandidateReportPage({
           <div>
             <span className="text-gray-400 font-medium">Completion Status:</span>
             <p className="font-bold text-gray-900 mt-1 capitalize flex items-center gap-2">
-              <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]" />
+              <span className={`h-2.5 w-2.5 rounded-full ${session.status === 'completed' ? 'bg-emerald-500' : session.status === 'in_progress' ? 'bg-amber-500' : 'bg-gray-300'}`} />
               {session.status.replace('_', ' ')}
             </p>
           </div>
@@ -243,10 +237,10 @@ export default function CandidateReportPage({
           }
 
           return (
-            <div key={q.id} className="bg-white rounded-3xl border border-gray-100/90 shadow-[0_2px_18px_rgba(0,0,0,0.03)] p-6 sm:p-7 space-y-5">
+            <div key={q.id} className="bg-white rounded-2xl sm:rounded-3xl border border-gray-100/90 shadow-[0_2px_18px_rgba(0,0,0,0.03)] p-4 sm:p-7 space-y-4 sm:space-y-5">
               {/* Question Header */}
-              <div className="flex items-start justify-between gap-4 border-b border-gray-100 pb-4">
-                <div className="flex items-center gap-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-gray-100 pb-3 sm:pb-4">
+                <div className="flex items-center gap-2">
                   <span className="text-xs font-bold text-gray-400 font-mono">Q{idx + 1}.</span>
                   {getQuestionSectionBadge(q.category)}
                   <span className="text-xs text-gray-400 capitalize font-medium">• {q.difficulty}</span>
@@ -262,7 +256,7 @@ export default function CandidateReportPage({
 
               {/* Question Text */}
               <div>
-                <p className="text-sm sm:text-base font-bold text-gray-950 leading-relaxed">{q.questionText}</p>
+                <p className="text-sm sm:text-base font-bold text-gray-950 leading-relaxed whitespace-pre-line">{q.questionText}</p>
               </div>
 
               {/* Candidate Answer Display */}
@@ -285,6 +279,10 @@ export default function CandidateReportPage({
                   <p className="text-xs sm:text-sm text-gray-400 italic">No answer submitted by candidate.</p>
                 )}
 
+                {parsedOutput?.gradeNote && (
+                  <p className="text-xs text-gray-600 font-medium">Auto-check: {parsedOutput.gradeNote}</p>
+                )}
+
                 {/* SQL Query execution output details */}
                 {parsedOutput && q.category === 'mysql_practical' && (
                   <div className="mt-3 pt-3 border-t border-gray-200/60">
@@ -305,7 +303,7 @@ export default function CandidateReportPage({
               {/* Expected Answer / Reference Criteria */}
               <div className="p-4 bg-blue-50/40 rounded-2xl border border-blue-100/70 text-xs sm:text-sm space-y-1.5">
                 <span className="font-bold text-blue-950">Expected Answer / Solution Reference:</span>
-                {q.correctAnswer && <p className="text-blue-900 font-medium leading-relaxed">{q.correctAnswer}</p>}
+                {q.correctAnswer && <p className="text-blue-900 font-medium leading-relaxed whitespace-pre-line">{q.correctAnswer}</p>}
                 {q.acceptableFormulas && (
                   <div className="text-blue-900 font-mono text-xs">
                     Acceptable Formulas: {q.acceptableFormulas}
@@ -316,7 +314,7 @@ export default function CandidateReportPage({
                     Expected Result Set: {q.expectedResultSet}
                   </div>
                 )}
-                {q.explanation && <p className="text-gray-400 text-xs mt-1 italic">Note: {q.explanation}</p>}
+                {q.explanation && <p className="text-gray-500 text-xs mt-1 whitespace-pre-line">Note: {q.explanation}</p>}
               </div>
 
               {/* Manual Grading Form (For Subjective Answers or Admin Overrides) */}
@@ -360,11 +358,12 @@ export default function CandidateReportPage({
                       />
                     </div>
 
-                    <div className="pt-4 sm:pt-6">
+                    <div className="pt-2 sm:pt-6">
                       <Button
                         size="md"
                         onClick={() => handleSaveGrade(resp.id)}
                         isLoading={savingId === resp.id}
+                        className="w-full sm:w-auto"
                         icon={<Save className="w-4 h-4" />}
                       >
                         {saveSuccessId === resp.id ? 'Saved!' : 'Save Grade'}

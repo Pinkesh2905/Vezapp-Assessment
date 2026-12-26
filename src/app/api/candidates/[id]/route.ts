@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { finalizeOverdueSessions } from '@/lib/test-session';
 
 export async function GET(
   request: Request,
@@ -7,6 +8,7 @@ export async function GET(
 ) {
   try {
     const { id } = await params;
+    await finalizeOverdueSessions();
     const session = await db.testSession.findUnique({
       where: { id },
       include: {

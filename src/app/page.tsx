@@ -12,14 +12,14 @@ export default function RootHomePage() {
   const [error, setError] = useState<string | null>(null);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const sanitized = e.target.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+    const sanitized = e.target.value.replace(/[^a-zA-Z0-9_-]/g, '');
     setAccessCode(sanitized);
     if (error) setError(null);
   };
 
   const handleAccessSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const code = accessCode.trim().toUpperCase();
+    const code = accessCode.trim();
 
     if (!code) {
       setError('Please enter your assessment access code.');
@@ -80,7 +80,7 @@ export default function RootHomePage() {
           </h1>
 
           <p className={styles.heroDescription}>
-            Structured, auto-evaluated skill assessments for MySQL, Excel Formulas, and Power BI / Looker Studio.
+            Structured, auto-evaluated skill assessments for MySQL, Excel, Looker Studio / Power BI, Logical Thinking and Use of AI.
           </p>
 
           {/* =================================================
@@ -102,7 +102,7 @@ export default function RootHomePage() {
                 id="accessCode"
                 className={`${styles.codeInput} ${error ? styles.codeInputError : ''}`}
                 type="text"
-                maxLength={10}
+                maxLength={40}
                 autoComplete="off"
                 spellCheck={false}
                 placeholder="Enter 10-character code (e.g. ABCD1234EF)"
@@ -144,7 +144,8 @@ export default function RootHomePage() {
 
             <div className={styles.skillContent}>
               <div className={styles.skillTitle}>
-                1. MySQL Theory &amp; Practical
+                <span className={styles.titleDesktop}>1. MySQL Theory &amp; Practical</span>
+                <span className={styles.titleMobile}>1. MySQL</span>
               </div>
               <div className={styles.skillDescription}>
                 Live query execution against sandboxed company datasets.
@@ -164,7 +165,8 @@ export default function RootHomePage() {
 
             <div className={styles.skillContent}>
               <div className={styles.skillTitle}>
-                2. Excel Formulas
+                <span className={styles.titleDesktop}>2. Excel Formulas</span>
+                <span className={styles.titleMobile}>2. Excel</span>
               </div>
               <div className={styles.skillDescription}>
                 Spreadsheet logic validation with formula evaluation.
@@ -188,10 +190,11 @@ export default function RootHomePage() {
 
             <div className={styles.skillContent}>
               <div className={styles.skillTitle}>
-                3. Power BI &amp; Looker
+                <span className={styles.titleDesktop}>3. Looker &amp; Power BI</span>
+                <span className={styles.titleMobile}>3. Looker</span>
               </div>
               <div className={styles.skillDescription}>
-                DAX modeling, performance tuning, and dashboard scenarios.
+                Data sources, calculated fields, and dashboard scenarios.
               </div>
             </div>
 

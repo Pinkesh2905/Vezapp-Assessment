@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { TestHeader } from '@/components/layout/TestHeader';
 import { Timer } from '@/components/test/Timer';
@@ -10,6 +10,10 @@ import { ShortAnswerQuestion } from '@/components/test/ShortAnswerQuestion';
 import { SqlEditor } from '@/components/test/SqlEditor';
 import { ExcelGrid } from '@/components/test/ExcelGrid';
 import { FormulaInput } from '@/components/test/FormulaInput';
+import { QuestionText } from '@/components/test/QuestionText';
+import { useAnswerSync } from '@/components/test/useAnswerSync';
+import { getCategory } from '@/config/categories';
+import { enterFullscreen } from '@/lib/fullscreen';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { BrandBackground } from '@/components/ui/BrandBackground';
@@ -33,17 +37,29 @@ export default function TakeTestPage({
   const [questions, setQuestions] = useState<any[]>([]);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [queryOutputs, setQueryOutputs] = useState<Record<string, any>>({});
+  const [queryRuns, setQueryRuns] = useState<Record<string, number>>({});
   const [currentIndex, setCurrentIndex] = useState<number>(0);
   const [loading, setLoading] = useState<boolean>(true);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [showSubmitModal, setShowSubmitModal] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   // Fullscreen state tracking
   const [isFullscreen, setIsFullscreen] = useState<boolean>(true);
   const [showFullscreenOverlay, setShowFullscreenOverlay] = useState<boolean>(false);
   const hasInitializedFullscreenRef = useRef(false);
   const mainScrollRef = useRef<HTMLDivElement>(null);
+  const [fullscreenBlocked, setFullscreenBlocked] = useState<boolean>(false);
+  /** Set once the test is being submitted: leaving full screen then is not a violation */
+  const finishedRef = useRef(false);
+  const answersRef = useRef<Record<string, string>>({});
+
+  const goToSubmitted = useCallback(() => {
+    finishedRef.current = true;
+    router.replace(`/test/${accessCode}/submitted`);
+  }, [accessCode, router]);
+  const { save, pause, resume, saveState } = useAnswerSync(accessCode, goToSubmitted);
 
   // Fetch Session Data
   useEffect(() => {
@@ -55,12 +71,13 @@ export default function TakeTestPage({
         } else {
           setSession(data.session);
           if (data.session.isLocked || data.session.status === 'completed') {
-            router.push(`/test/${accessCode}/submitted`);
+            goToSubmitted();
             return;
           }
-
           if (data.session.status === 'not_started') {
-            fetch(`/api/test/${accessCode}/start`, { method: 'POST' }).catch(() => {});
+            // Opened this page directly: go back to the start page, where the timer is started
+            router.replace(`/test/${accessCode}`);
+            return;
           }
 
           const qList = data.session.testTemplate?.testQuestions.map((tq: any) => tq.question) || [];
@@ -69,8 +86,10 @@ export default function TakeTestPage({
           // Populate existing answers
           const answerMap: Record<string, string> = {};
           const outputMap: Record<string, any> = {};
+          const runMap: Record<string, number> = {};
           data.session.responses.forEach((resp: any) => {
             if (resp.answer) answerMap[resp.questionId] = resp.answer;
+            if (resp.queryAttempts) runMap[resp.questionId] = resp.queryAttempts;
             if (resp.queryOutput) {
               try {
                 outputMap[resp.questionId] = JSON.parse(resp.queryOutput);
@@ -79,17 +98,32 @@ export default function TakeTestPage({
               }
             }
           });
+          answersRef.current = answerMap;
           setAnswers(answerMap);
           setQueryOutputs(outputMap);
+          setQueryRuns(runMap);
         }
       })
       .catch(() => setError('Network error fetching test session'))
       .finally(() => setLoading(false));
-  }, [accessCode, router]);
+  }, [accessCode, router, goToSubmitted]);
+
+  // Switching tabs fires both "left full screen" and "page hidden": count that as one violation
+  const lastViolationRef = useRef(0);
+  const logViolation = useCallback(() => {
+    if (finishedRef.current || Date.now() - lastViolationRef.current < 1500) return;
+    lastViolationRef.current = Date.now();
+    fetch(`/api/test/${accessCode}/tab-switch`, { method: 'POST', keepalive: true }).catch(() => {});
+  }, [accessCode]);
 
   // Fullscreen Detection & Anti-Cheat Monitor
   useEffect(() => {
+    // iPhones and some embedded browsers have no full-screen mode: never lock those candidates out
+    const supported = document.fullscreenEnabled || (document as any).webkitFullscreenEnabled;
+    if (!supported) return;
+
     const checkFullscreen = () => {
+      if (finishedRef.current) return;
       const fsElement =
         document.fullscreenElement ||
         (document as any).webkitFullscreenElement ||
@@ -103,7 +137,7 @@ export default function TakeTestPage({
         if (!inFullscreen) {
           setShowFullscreenOverlay(true);
           // Log tab switch / fullscreen exit violation
-          fetch(`/api/test/${accessCode}/tab-switch`, { method: 'POST' }).catch(() => {});
+          logViolation();
         } else {
           setShowFullscreenOverlay(false);
         }
@@ -130,19 +164,19 @@ export default function TakeTestPage({
       document.removeEventListener('mozfullscreenchange', checkFullscreen);
       document.removeEventListener('MSFullscreenChange', checkFullscreen);
     };
-  }, [accessCode]);
+  }, [logViolation]);
 
   // Anti-Cheat: Visibility Change Listener (Tab Switch Tracking)
   useEffect(() => {
     const handleVisibilityChange = () => {
       if (document.hidden) {
-        fetch(`/api/test/${accessCode}/tab-switch`, { method: 'POST' }).catch(() => {});
+        logViolation();
       }
     };
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
-  }, [accessCode]);
+  }, [logViolation]);
 
   // Soft Copy Protection
   useEffect(() => {
@@ -152,44 +186,26 @@ export default function TakeTestPage({
   }, []);
 
   const requestFullscreenMode = async () => {
-    try {
-      if (document.documentElement.requestFullscreen) {
-        await document.documentElement.requestFullscreen();
-      } else if ((document.documentElement as any).webkitRequestFullscreen) {
-        await (document.documentElement as any).webkitRequestFullscreen();
-      } else if ((document.documentElement as any).msRequestFullscreen) {
-        await (document.documentElement as any).msRequestFullscreen();
-      }
+    if (await enterFullscreen()) {
       setShowFullscreenOverlay(false);
       setIsFullscreen(true);
-    } catch (err) {
-      console.warn('Unable to enter fullscreen:', err);
+    } else {
+      setFullscreenBlocked(true);
     }
   };
 
-  const saveCurrentAnswer = async (qId: string, ansValue: string, outputVal?: any) => {
-    try {
-      await fetch(`/api/test/${accessCode}/answer`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          questionId: qId,
-          answer: ansValue,
-          queryOutput: outputVal,
-        }),
-      });
-    } catch {
-      // silent retry on next nav
-    }
+  const handleAnswerChange = (val: string) => {
+    if (!currentQuestion || submitting) return;
+    const questionId = currentQuestion.id;
+    answersRef.current = { ...answersRef.current, [questionId]: val };
+    setAnswers(answersRef.current);
+    save(questionId, val);
   };
 
-  const handleAnswerChange = (val: string, outputVal?: any) => {
-    if (!currentQuestion) return;
-    setAnswers((prev) => ({ ...prev, [currentQuestion.id]: val }));
-    if (outputVal) {
-      setQueryOutputs((prev) => ({ ...prev, [currentQuestion.id]: outputVal }));
-    }
-    saveCurrentAnswer(currentQuestion.id, val, outputVal);
+  const goToQuestion = (index: number) => {
+    setCurrentIndex(index);
+    setShowSubmitModal(false);
+    mainScrollRef.current?.scrollTo({ top: 0 });
   };
 
   const handlePrev = () => {
@@ -206,29 +222,48 @@ export default function TakeTestPage({
     }
   };
 
+  const submittingRef = useRef(false);
   const handleSubmitFinal = async () => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setSubmitting(true);
-    try {
-      const res = await fetch(`/api/test/${accessCode}/submit`, {
-        method: 'POST',
-      });
-      const data = await res.json();
-      if (data.success) {
-        // Exit fullscreen on finish if supported
-        try {
-          if (document.exitFullscreen) await document.exitFullscreen();
-        } catch {
-          // ignore
+    setSubmitError(null);
+    pause();
+
+    // All answers are sent again with the submit, so nothing is lost if an autosave failed
+    let message = 'Could not reach the server. Your answers are safe on this screen. Check your internet and try again.';
+    for (let attempt = 0; attempt < 4; attempt++) {
+      if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, attempt * 2000));
+      try {
+        const res = await fetch(`/api/test/${accessCode}/submit`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ answers: answersRef.current }),
+        });
+        const data = await res.json();
+        if (data.success) {
+          finishedRef.current = true;
+          try {
+            if (document.fullscreenElement) await document.exitFullscreen();
+          } catch {
+            // ignore
+          }
+          goToSubmitted();
+          return;
         }
-        router.push(`/test/${accessCode}/submitted`);
-      } else {
-        alert(data.error || 'Failed to submit test');
-        setSubmitting(false);
+        if (res.status < 500) {
+          message = data.error || message;
+          break;
+        }
+      } catch {
+        // network problem: try again
       }
-    } catch {
-      alert('Error submitting test. Please try again.');
-      setSubmitting(false);
     }
+    submittingRef.current = false;
+    setSubmitting(false);
+    setSubmitError(message);
+    setShowSubmitModal(true);
+    resume();
   };
 
   if (loading) {
@@ -256,20 +291,10 @@ export default function TakeTestPage({
   const currentQuestion = questions[currentIndex];
   const answeredCount = Object.keys(answers).filter((k) => answers[k] && answers[k].trim() !== '').length;
 
-  const getSectionTitle = (category: string) => {
-    switch (category) {
-      case 'mysql_theory':
-        return 'Section 1: MySQL Theory & Concepts';
-      case 'mysql_practical':
-        return 'Section 2: MySQL Query Writing (Practical Sandbox)';
-      case 'excel_formula':
-        return 'Section 3: Excel Formulas & Logic';
-      case 'powerbi_looker':
-        return 'Section 4: Power BI / Looker Studio Concepts';
-      default:
-        return 'Assessment';
-    }
-  };
+  const isAnswered = (q: any) => Boolean(answers[q.id]?.trim());
+  const sections = [...new Set(questions.map((q) => q.category))];
+  const category = getCategory(currentQuestion.category);
+  const sectionTitle = `Section ${sections.indexOf(currentQuestion.category) + 1} of ${sections.length}: ${category.sectionTitle}`;
 
   // Render question UI component
   const renderQuestionBody = () => {
@@ -281,10 +306,11 @@ export default function TakeTestPage({
       try {
         opts = typeof currentQuestion.options === 'string' ? JSON.parse(currentQuestion.options) : currentQuestion.options;
       } catch {
-        opts = ['Option 1', 'Option 2', 'Option 3', 'Option 4'];
+        opts = [];
       }
       return (
         <McqQuestion
+          key={currentQuestion.id}
           questionText={currentQuestion.questionText}
           options={opts}
           selectedAnswer={currentAns}
@@ -314,7 +340,12 @@ export default function TakeTestPage({
           schemaReference={currentQuestion.schemaReference}
           initialQuery={currentAns}
           initialOutput={queryOutputs[currentQuestion.id] || null}
-          onQueryChange={(qVal, outVal) => handleAnswerChange(qVal, outVal)}
+          initialRunCount={queryRuns[currentQuestion.id] || 0}
+          onQueryChange={handleAnswerChange}
+          onResult={(output, runs) => {
+            setQueryOutputs((prev) => ({ ...prev, [currentQuestion.id]: output }));
+            setQueryRuns((prev) => ({ ...prev, [currentQuestion.id]: runs }));
+          }}
         />
       );
     }
@@ -333,9 +364,7 @@ export default function TakeTestPage({
 
       return (
         <div className="space-y-5">
-          <h2 className="text-base font-semibold text-gray-900 leading-relaxed select-none">
-            {currentQuestion.questionText}
-          </h2>
+          <QuestionText text={currentQuestion.questionText} />
 
           {gridData && <ExcelGrid data={gridData} />}
 
@@ -363,8 +392,7 @@ export default function TakeTestPage({
           onRequestFullscreen={requestFullscreenMode}
           timerComponent={
             <Timer
-              timeLimitMinutes={session.testTemplate?.timeLimitMinutes || 60}
-              startedAt={session.startedAt}
+              remainingSeconds={session.remainingSeconds}
               onTimeExpired={handleSubmitFinal}
             />
           }
@@ -374,14 +402,14 @@ export default function TakeTestPage({
       {/* 2. Scrollable Middle Area (Flex 1, Independent Scroll) */}
       <main
         ref={mainScrollRef}
-        className="flex-1 overflow-y-auto w-full px-4 py-6 md:px-8 overscroll-contain"
+        className="flex-1 overflow-y-auto w-full px-3 py-4 sm:px-6 md:px-8 overscroll-contain"
       >
-        <div className="max-w-4xl mx-auto space-y-6 pb-16">
-          <div className="bg-white rounded-3xl border border-gray-100/90 shadow-[0_2px_18px_rgba(0,0,0,0.03)] p-6 sm:p-8 space-y-6">
+        <div className="max-w-4xl mx-auto space-y-4 sm:space-y-6 pb-16">
+          <div className="bg-white rounded-2xl sm:rounded-3xl border border-gray-100/90 shadow-[0_2px_18px_rgba(0,0,0,0.03)] p-4 sm:p-8 space-y-5 sm:space-y-6">
             {/* Section Header */}
-            <div className="border-b border-gray-100 pb-4 flex items-center justify-between">
+            <div className="border-b border-gray-100 pb-3 sm:pb-4 flex flex-col xs:flex-row xs:items-center justify-between gap-1.5">
               <h2 className="text-xs font-bold text-gray-700 uppercase tracking-wide">
-                {getSectionTitle(currentQuestion.category)}
+                {sectionTitle}
               </h2>
               <span className="text-xs text-gray-400 font-medium">
                 Difficulty: <strong className="capitalize text-gray-800 font-bold">{currentQuestion.difficulty}</strong>
@@ -392,7 +420,7 @@ export default function TakeTestPage({
             <ProgressBar
               current={currentIndex + 1}
               total={questions.length}
-              categoryName={currentQuestion.category.replace('_', ' ').toUpperCase()}
+              categoryName={category.label}
             />
 
             {/* Question Body */}
@@ -401,29 +429,40 @@ export default function TakeTestPage({
         </div>
       </main>
 
-      {/* 3. Action Bar (Fixed at Bottom, Shrink 0, Never Overlaps Content) */}
-      <footer className="shrink-0 bg-white/95 backdrop-blur-md border-t border-gray-100 px-6 py-4 z-30 shadow-[0_-4px_20px_rgba(0,0,0,0.03)]">
-        <div className="max-w-4xl mx-auto flex items-center justify-between">
+      {/* 3. Action Bar (Fixed at Bottom, Shrink 0, Thumb-Reachable on Mobile) */}
+      <footer className="shrink-0 bg-white/95 backdrop-blur-md border-t border-gray-100 px-4 py-3 sm:px-6 sm:py-4 z-30 shadow-[0_-4px_20px_rgba(0,0,0,0.03)]">
+        <div className="max-w-4xl mx-auto flex items-center justify-between gap-3">
           <Button
             variant="outline"
             size="md"
             onClick={handlePrev}
             disabled={currentIndex === 0}
+            className="flex-1 sm:flex-none"
             icon={<ChevronLeft className="w-4 h-4" />}
           >
             Previous
           </Button>
 
-          <div className="text-xs text-gray-400 font-medium hidden sm:block">
-            Answered: <strong className="text-gray-900 font-bold">{answeredCount}</strong> / {questions.length}
-          </div>
+          <button
+            type="button"
+            onClick={() => setShowSubmitModal(true)}
+            className="text-xs text-gray-500 font-medium text-center cursor-pointer hover:text-gray-900 min-h-[36px] px-2"
+          >
+            <span className="block">
+              Answered: <strong className="text-gray-900 font-bold">{answeredCount}</strong> / {questions.length}
+            </span>
+            <span className={`block text-[11px] ${saveState === 'offline' ? 'text-rose-600 font-bold' : 'text-gray-400'}`}>
+              {saveState === 'offline' ? 'Not saved, retrying...' : saveState === 'saving' ? 'Saving...' : 'All answers saved'}
+            </span>
+          </button>
 
-          <div className="flex items-center gap-3">
+          <div className="flex-1 sm:flex-none flex items-center justify-end">
             {currentIndex < questions.length - 1 ? (
               <Button
                 variant="primary"
                 size="md"
                 onClick={handleNext}
+                className="w-full sm:w-auto"
                 icon={<ChevronRight className="w-4 h-4" />}
               >
                 Next Question
@@ -433,6 +472,7 @@ export default function TakeTestPage({
                 variant="primary"
                 size="md"
                 onClick={() => setShowSubmitModal(true)}
+                className="w-full sm:w-auto"
                 icon={<CheckCircle className="w-4 h-4" />}
               >
                 Submit Test
@@ -472,8 +512,26 @@ export default function TakeTestPage({
               onClick={requestFullscreenMode}
               icon={<Maximize className="w-4 h-4" />}
             >
-              Re-enter Full Screen Mode
+              Enter Full Screen Mode
             </Button>
+            {fullscreenBlocked && (
+              <button
+                type="button"
+                onClick={() => setShowFullscreenOverlay(false)}
+                className="text-xs font-semibold text-gray-500 underline cursor-pointer"
+              >
+                Your browser blocked full screen. Continue without it
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {submitting && (
+        <div className="fixed inset-0 z-[70] bg-white/90 flex items-center justify-center p-4 text-center text-sm text-gray-600 font-medium">
+          <div>
+            <div className="animate-spin w-7 h-7 border-3 border-[#12C9C0] border-t-transparent rounded-full mx-auto mb-3" />
+            Submitting your test. Please do not close this window.
           </div>
         </div>
       )}
@@ -482,14 +540,14 @@ export default function TakeTestPage({
       <Modal
         isOpen={showSubmitModal}
         onClose={() => setShowSubmitModal(false)}
-        title="Confirm Test Submission"
+        title="Review &amp; Submit"
         footer={
           <>
             <Button variant="outline" onClick={() => setShowSubmitModal(false)}>
               Back to Test
             </Button>
             <Button variant="primary" onClick={handleSubmitFinal} isLoading={submitting}>
-              Confirm &amp; Submit Now
+              Submit Test Now
             </Button>
           </>
         }
@@ -503,13 +561,29 @@ export default function TakeTestPage({
             <div className="p-3.5 bg-amber-50 border border-amber-200 text-amber-800 text-xs rounded-2xl font-medium flex items-start gap-2.5">
               <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
               <span>
-                You have {questions.length - answeredCount} unanswered question(s). You will not be able to change your answers after submitting.
+                You have {questions.length - answeredCount} unanswered question(s), shown in amber. Click a number to go to that question.
               </span>
             </div>
           )}
-          <p className="text-xs text-gray-400">
-            Are you sure you want to finalize your assessment submission?
-          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {questions.map((q, i) => (
+              <button
+                key={q.id}
+                type="button"
+                onClick={() => goToQuestion(i)}
+                aria-label={`Go to question ${i + 1}, ${isAnswered(q) ? 'answered' : 'not answered'}`}
+                className={`w-9 h-9 rounded-lg border text-xs font-bold cursor-pointer ${
+                  isAnswered(q) ? 'bg-[#E6FAF8] border-teal-200 text-[#0F9688]' : 'bg-amber-50 border-amber-300 text-amber-800'
+                } ${i === currentIndex ? 'ring-2 ring-[#081B3A]' : ''}`}
+              >
+                {i + 1}
+              </button>
+            ))}
+          </div>
+          {submitError && (
+            <div className="p-3.5 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-2xl font-medium">{submitError}</div>
+          )}
+          <p className="text-xs text-gray-400">You cannot change your answers after submitting.</p>
         </div>
       </Modal>
     </div>

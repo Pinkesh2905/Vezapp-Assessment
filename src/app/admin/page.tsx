@@ -1,6 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { db } from '@/lib/db';
+import { finalizeOverdueSessions } from '@/lib/test-session';
 import { Badge } from '@/components/ui/Badge';
 import { AdminGreeting } from '@/components/admin/AdminGreeting';
 import { 
@@ -18,6 +19,7 @@ import {
 export const dynamic = 'force-dynamic';
 
 export default async function AdminHomePage() {
+  await finalizeOverdueSessions();
   const [questionCount, templateCount, sessionCount, completedCount, pendingGradingCount] =
     await Promise.all([
       db.question.count(),
@@ -39,74 +41,74 @@ export default async function AdminHomePage() {
       <AdminGreeting username="Admin User" />
 
       {/* 5 Stats / KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 sm:gap-5">
+      <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 sm:gap-5">
         {/* Card 1: Question Bank */}
-        <div className="bg-white rounded-2xl border border-gray-100/90 shadow-[0_2px_14px_rgba(0,0,0,0.03)] p-5 hover:shadow-[0_4px_20px_rgba(0,0,0,0.06)] transition-all flex items-center gap-4">
-          <div className="w-12 h-12 rounded-full bg-[#E5FAFA] text-[#0DB3AC] flex items-center justify-center shrink-0">
-            <BookOpen className="w-5 h-5" />
+        <div className="bg-white rounded-2xl border border-gray-100/90 shadow-[0_2px_14px_rgba(0,0,0,0.03)] p-3.5 sm:p-5 hover:shadow-[0_4px_20px_rgba(0,0,0,0.06)] transition-all flex items-center gap-3 sm:gap-4">
+          <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-full bg-[#E5FAFA] text-[#0DB3AC] flex items-center justify-center shrink-0">
+            <BookOpen className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
-          <div>
-            <div className="text-2xl sm:text-3xl font-black text-[#089C9A] leading-none">
+          <div className="min-w-0">
+            <div className="text-xl sm:text-3xl font-black text-[#089C9A] leading-none">
               {questionCount}
             </div>
-            <div className="text-xs font-bold text-gray-900 mt-1">Total Questions</div>
-            <div className="text-[11px] text-gray-400 font-medium leading-tight">in Question Bank</div>
+            <div className="text-xs font-bold text-gray-900 mt-1 truncate">Total Questions</div>
+            <div className="text-[10px] sm:text-[11px] text-gray-400 font-medium leading-tight truncate">in Question Bank</div>
           </div>
         </div>
 
         {/* Card 2: Test Templates */}
-        <div className="bg-white rounded-2xl border border-gray-100/90 shadow-[0_2px_14px_rgba(0,0,0,0.03)] p-5 hover:shadow-[0_4px_20px_rgba(0,0,0,0.06)] transition-all flex items-center gap-4">
-          <div className="w-12 h-12 rounded-full bg-[#F3E8FF] text-[#8C50F5] flex items-center justify-center shrink-0">
-            <FileCheck className="w-5 h-5" />
+        <div className="bg-white rounded-2xl border border-gray-100/90 shadow-[0_2px_14px_rgba(0,0,0,0.03)] p-3.5 sm:p-5 hover:shadow-[0_4px_20px_rgba(0,0,0,0.06)] transition-all flex items-center gap-3 sm:gap-4">
+          <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-full bg-[#F3E8FF] text-[#8C50F5] flex items-center justify-center shrink-0">
+            <FileCheck className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
-          <div>
-            <div className="text-2xl sm:text-3xl font-black text-[#8C50F5] leading-none">
+          <div className="min-w-0">
+            <div className="text-xl sm:text-3xl font-black text-[#8C50F5] leading-none">
               {templateCount}
             </div>
-            <div className="text-xs font-bold text-gray-900 mt-1">Active</div>
-            <div className="text-[11px] text-gray-400 font-medium leading-tight">Test Template</div>
+            <div className="text-xs font-bold text-gray-900 mt-1 truncate">Ready to Use</div>
+            <div className="text-[10px] sm:text-[11px] text-gray-400 font-medium leading-tight truncate">Test Templates</div>
           </div>
         </div>
 
         {/* Card 3: Registered Candidates */}
-        <div className="bg-white rounded-2xl border border-gray-100/90 shadow-[0_2px_14px_rgba(0,0,0,0.03)] p-5 hover:shadow-[0_4px_20px_rgba(0,0,0,0.06)] transition-all flex items-center gap-4">
-          <div className="w-12 h-12 rounded-full bg-[#FEF3C7] text-[#D97706] flex items-center justify-center shrink-0">
-            <Users className="w-5 h-5" />
+        <div className="bg-white rounded-2xl border border-gray-100/90 shadow-[0_2px_14px_rgba(0,0,0,0.03)] p-3.5 sm:p-5 hover:shadow-[0_4px_20px_rgba(0,0,0,0.06)] transition-all flex items-center gap-3 sm:gap-4">
+          <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-full bg-[#FEF3C7] text-[#D97706] flex items-center justify-center shrink-0">
+            <Users className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
-          <div>
-            <div className="text-2xl sm:text-3xl font-black text-[#D97706] leading-none">
+          <div className="min-w-0">
+            <div className="text-xl sm:text-3xl font-black text-[#D97706] leading-none">
               {sessionCount}
             </div>
-            <div className="text-xs font-bold text-gray-900 mt-1">Registered</div>
-            <div className="text-[11px] text-gray-400 font-medium leading-tight">Candidates</div>
+            <div className="text-xs font-bold text-gray-900 mt-1 truncate">Registered</div>
+            <div className="text-[10px] sm:text-[11px] text-gray-400 font-medium leading-tight truncate">Candidates</div>
           </div>
         </div>
 
         {/* Card 4: Completed Tests */}
-        <div className="bg-white rounded-2xl border border-gray-100/90 shadow-[0_2px_14px_rgba(0,0,0,0.03)] p-5 hover:shadow-[0_4px_20px_rgba(0,0,0,0.06)] transition-all flex items-center gap-4">
-          <div className="w-12 h-12 rounded-full bg-[#E0F7F4] text-[#089C9A] flex items-center justify-center shrink-0">
-            <ClipboardCheck className="w-5 h-5" />
+        <div className="bg-white rounded-2xl border border-gray-100/90 shadow-[0_2px_14px_rgba(0,0,0,0.03)] p-3.5 sm:p-5 hover:shadow-[0_4px_20px_rgba(0,0,0,0.06)] transition-all flex items-center gap-3 sm:gap-4">
+          <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-full bg-[#E0F7F4] text-[#089C9A] flex items-center justify-center shrink-0">
+            <ClipboardCheck className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
-          <div>
-            <div className="text-2xl sm:text-3xl font-black text-[#089C9A] leading-none">
+          <div className="min-w-0">
+            <div className="text-xl sm:text-3xl font-black text-[#089C9A] leading-none">
               {completedCount}
             </div>
-            <div className="text-xs font-bold text-gray-900 mt-1">Completed Tests</div>
-            <div className="text-[11px] text-gray-400 font-medium leading-tight">This Month</div>
+            <div className="text-xs font-bold text-gray-900 mt-1 truncate">Completed</div>
+            <div className="text-[10px] sm:text-[11px] text-gray-400 font-medium leading-tight truncate">All Time</div>
           </div>
         </div>
 
         {/* Card 5: Tests Pending Review */}
-        <div className="bg-white rounded-2xl border border-gray-100/90 shadow-[0_2px_14px_rgba(0,0,0,0.03)] p-5 hover:shadow-[0_4px_20px_rgba(0,0,0,0.06)] transition-all flex items-center gap-4">
-          <div className="w-12 h-12 rounded-full bg-[#FFE4E6] text-[#E11D48] flex items-center justify-center shrink-0">
-            <Clock className="w-5 h-5" />
+        <div className="col-span-2 sm:col-span-1 lg:col-span-1 bg-white rounded-2xl border border-gray-100/90 shadow-[0_2px_14px_rgba(0,0,0,0.03)] p-3.5 sm:p-5 hover:shadow-[0_4px_20px_rgba(0,0,0,0.06)] transition-all flex items-center gap-3 sm:gap-4">
+          <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-full bg-[#FFE4E6] text-[#E11D48] flex items-center justify-center shrink-0">
+            <Clock className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
-          <div>
-            <div className="text-2xl sm:text-3xl font-black text-[#E11D48] leading-none">
+          <div className="min-w-0">
+            <div className="text-xl sm:text-3xl font-black text-[#E11D48] leading-none">
               {pendingGradingCount}
             </div>
-            <div className="text-xs font-bold text-gray-900 mt-1">Tests</div>
-            <div className="text-[11px] text-gray-400 font-medium leading-tight">Pending Review</div>
+            <div className="text-xs font-bold text-gray-900 mt-1 truncate">Pending Review</div>
+            <div className="text-[10px] sm:text-[11px] text-gray-400 font-medium leading-tight truncate">Answers to grade</div>
           </div>
         </div>
       </div>
@@ -257,12 +259,12 @@ export default async function AdminHomePage() {
           ) : (
             <div className="divide-y divide-gray-100 my-auto">
               {recentSessions.map((s: any) => (
-                <div key={s.id} className="py-3 flex items-center justify-between">
-                  <div>
-                    <p className="text-xs font-bold text-gray-900">{s.candidateName}</p>
-                    <p className="text-[11px] text-gray-500">{s.testTemplate?.name || 'Standard Assessment'}</p>
+                <div key={s.id} className="py-3 flex items-center justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-bold text-gray-900 truncate">{s.candidateName}</p>
+                    <p className="text-[11px] text-gray-500 truncate">{s.testTemplate?.name || 'Standard Assessment'}</p>
                   </div>
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2 shrink-0">
                     {s.status === 'completed' ? (
                       <Badge variant="teal" size="sm">Completed</Badge>
                     ) : s.status === 'in_progress' ? (

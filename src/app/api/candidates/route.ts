@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { nanoid } from 'nanoid';
+import { finalizeOverdueSessions, newAccessCode } from '@/lib/test-session';
 
 export async function GET() {
   try {
+    await finalizeOverdueSessions();
     const sessions = await db.testSession.findMany({
       orderBy: { createdAt: 'desc' },
       include: {
@@ -28,7 +29,8 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { candidateName, candidateEmail, roleAppliedFor, testTemplateId, expiryDays = 7 } = body;
+    const candidateName = String(body.candidateName || '').trim();
+    const { candidateEmail, roleAppliedFor, testTemplateId, expiryDays = 7 } = body;
 
     if (!candidateName || !testTemplateId) {
       return NextResponse.json(
@@ -37,7 +39,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const accessCode = nanoid(10);
+    const accessCode = newAccessCode();
     const expiresAt = new Date();
     expiresAt.setDate(expiresAt.getDate() + Number(expiryDays));
 

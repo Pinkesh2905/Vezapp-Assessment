@@ -19,6 +19,15 @@ function createSeedClient(): PrismaClient {
 const prisma = createSeedClient();
 
 async function main() {
+  // This script deletes every question, test and candidate result, and resets the admin password
+  const existing = await prisma.testSession.count();
+  if (existing > 0 && !process.argv.includes('--wipe-candidate-results')) {
+    throw new Error(
+      `Stopped: this database has ${existing} candidate test(s) and this script would delete them. ` +
+        'Add --wipe-candidate-results only if you really want that.'
+    );
+  }
+
   console.log('Seeding database...');
 
   // 1. Seed Admin User (username: admin, password: vezapp2026)

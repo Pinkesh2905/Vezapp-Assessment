@@ -28,7 +28,7 @@ export const ExcelGrid: React.FC<ExcelGridProps> = ({ data }) => {
             {/* Header row with Excel column labels */}
             <tr className="bg-gray-100 border-b border-gray-300 text-gray-700">
               <th className="px-2.5 py-1.5 bg-gray-200 border-r border-gray-300 text-center w-8 text-[11px] font-bold text-gray-600">
-                #
+                1
               </th>
               {data.headers.map((header, idx) => (
                 <th

@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect } from 'react';
 import { BRANDING } from '@/config/branding';
-import { Printer, ArrowLeft, CheckCircle2, AlertTriangle, XCircle, FileText, List } from 'lucide-react';
+import { CATEGORIES, getCategory } from '@/config/categories';
+import { Printer, ArrowLeft, FileText, List } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 
 export default function CandidatePrintReportPage({
@@ -44,12 +45,11 @@ export default function CandidatePrintReportPage({
   // Calculate scores
   const totalQuestions = session.testTemplate?.testQuestions.length || 0;
   let passedCount = 0;
-  const sectionScores: Record<string, { total: number; passed: number; label: string; iconKey: string }> = {
-    mysql_theory: { total: 0, passed: 0, label: 'MySQL Theory & Fundamentals', iconKey: 'sql' },
-    mysql_practical: { total: 0, passed: 0, label: 'MySQL Practical Sandbox (Hands-on)', iconKey: 'sql' },
-    excel_formula: { total: 0, passed: 0, label: 'Excel Formulas & Logic Modeling', iconKey: 'excel' },
-    powerbi_looker: { total: 0, passed: 0, label: 'Power BI & Looker Studio Analytics', iconKey: 'bi' },
-  };
+  let pendingCount = 0;
+  const isPending = (r: any) => Boolean(r?.needsManualReview) && r.manualScore === null;
+  const sectionScores: Record<string, { total: number; passed: number; pending: number; label: string }> = Object.fromEntries(
+    CATEGORIES.map((c) => [c.id, { total: 0, passed: 0, pending: 0, label: c.reportLabel }])
+  );
 
   session.testTemplate?.testQuestions.forEach((tq: any) => {
     const cat = tq.question.category;
@@ -69,7 +69,14 @@ export default function CandidatePrintReportPage({
       passedCount += 0.5;
       if (sectionScores[cat]) sectionScores[cat].passed += 0.5;
     }
+    if (isPending(r)) {
+      pendingCount += 1;
+      if (sectionScores[cat]) sectionScores[cat].pending += 1;
+    }
   });
+  const usedSections = Object.entries(sectionScores).filter(([, d]) => d.total > 0);
+  const strengths = usedSections.filter(([, d]) => d.passed / d.total >= 0.6);
+  const reviewAreas = usedSections.filter(([, d]) => d.passed / d.total < 0.6);
 
   const overallPercentage = totalQuestions > 0 ? Math.round((passedCount / totalQuestions) * 100) : 0;
 
@@ -86,7 +93,13 @@ export default function CandidatePrintReportPage({
     return { label: 'BELOW BENCHMARK', color: 'bg-rose-100 text-rose-800 border-rose-300' };
   };
 
-  const rating = getRatingBadge(overallPercentage);
+  const rating =
+    session.status !== 'completed'
+      ? { label: 'TEST NOT COMPLETED', color: 'bg-gray-100 text-gray-800 border-gray-300' }
+      : pendingCount > 0
+      ? { label: `PROVISIONAL: ${pendingCount} TO GRADE`, color: 'bg-amber-100 text-amber-800 border-amber-300' }
+      : getRatingBadge(overallPercentage);
+  const decided = session.status === 'completed' && pendingCount === 0;
 
   return (
     <div className="bg-white text-gray-900 font-sans max-w-4xl mx-auto p-4 sm:p-8 print:p-0 print:max-w-none print:w-full">
@@ -246,7 +259,7 @@ export default function CandidatePrintReportPage({
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200">
-              {Object.entries(sectionScores).map(([key, data]) => {
+              {usedSections.map(([key, data]) => {
                 const pct = data.total > 0 ? Math.round((data.passed / data.total) * 100) : 0;
                 let barColor = 'bg-rose-500';
                 let statusLabel = 'Needs Training';
@@ -260,6 +273,7 @@ export default function CandidatePrintReportPage({
                   barColor = 'bg-amber-500';
                   statusLabel = 'Developing';
                 }
+                if (data.pending > 0) statusLabel = `${data.pending} to grade`;
 
                 return (
                   <tr key={key} className="hover:bg-gray-50">
@@ -289,15 +303,13 @@ export default function CandidatePrintReportPage({
               💡 Domain Strengths &amp; Highlights
             </span>
             <ul className="space-y-1 text-[11px] text-gray-700">
-              {Object.entries(sectionScores)
-                .filter(([_, d]) => d.total > 0 && d.passed / d.total >= 0.6)
-                .map(([k, d]) => (
+              {strengths.map(([k, d]) => (
                   <li key={k} className="flex items-center gap-1.5">
                     <span className="text-emerald-600 font-bold">✓</span>
                     <span>Demonstrated strong capability in <strong>{d.label.split('(')[0]}</strong> ({Math.round((d.passed / d.total) * 100)}%).</span>
                   </li>
                 ))}
-              {Object.entries(sectionScores).filter(([_, d]) => d.total > 0 && d.passed / d.total >= 0.6).length === 0 && (
+              {strengths.length === 0 && (
                 <li className="text-gray-500 italic">No category reached 60%+ threshold.</li>
               )}
             </ul>
@@ -308,15 +320,13 @@ export default function CandidatePrintReportPage({
               🎯 Areas for Technical Review
             </span>
             <ul className="space-y-1 text-[11px] text-gray-700">
-              {Object.entries(sectionScores)
-                .filter(([_, d]) => d.total > 0 && d.passed / d.total < 0.6)
-                .map(([k, d]) => (
+              {reviewAreas.map(([k, d]) => (
                   <li key={k} className="flex items-center gap-1.5">
                     <span className="text-amber-600 font-bold">⚠️</span>
                     <span>Review recommended in <strong>{d.label.split('(')[0]}</strong> ({Math.round((d.passed / d.total) * 100)}%).</span>
                   </li>
                 ))}
-              {Object.entries(sectionScores).filter(([_, d]) => d.total > 0 && d.passed / d.total < 0.6).length === 0 && (
+              {reviewAreas.length === 0 && (
                 <li className="text-emerald-700 font-medium">All domains scored above 60% standard benchmark.</li>
               )}
             </ul>
@@ -330,15 +340,15 @@ export default function CandidatePrintReportPage({
               <span className="text-[9px] uppercase font-bold text-gray-400 block mb-1">Hiring Recommendation</span>
               <div className="space-y-1 text-[11px] text-gray-800">
                 <label className="flex items-center gap-1.5">
-                  <input type="checkbox" className="rounded" defaultChecked={overallPercentage >= 65} />
+                  <input type="checkbox" className="rounded" defaultChecked={decided && overallPercentage >= 65} />
                   <span>Recommend for Next Round</span>
                 </label>
                 <label className="flex items-center gap-1.5">
-                  <input type="checkbox" className="rounded" defaultChecked={overallPercentage >= 45 && overallPercentage < 65} />
+                  <input type="checkbox" className="rounded" defaultChecked={decided && overallPercentage >= 45 && overallPercentage < 65} />
                   <span>On Hold / Needs Interview</span>
                 </label>
                 <label className="flex items-center gap-1.5">
-                  <input type="checkbox" className="rounded" defaultChecked={overallPercentage < 45} />
+                  <input type="checkbox" className="rounded" defaultChecked={decided && overallPercentage < 45} />
                   <span>Do Not Proceed</span>
                 </label>
               </div>
@@ -347,7 +357,7 @@ export default function CandidatePrintReportPage({
             <div>
               <span className="text-[9px] uppercase font-bold text-gray-400 block mb-1">Evaluator Notes / Remarks</span>
               <div className="h-14 border border-dashed border-gray-300 rounded p-1.5 text-[10px] text-gray-500 font-mono">
-                Candidate assessment automatically verified.
+                {pendingCount > 0 ? `${pendingCount} answer(s) still need manual grading.` : ''}
               </div>
             </div>
 
@@ -393,16 +403,16 @@ export default function CandidatePrintReportPage({
                 <div key={q.id} className="p-3.5 border border-gray-300 rounded-md text-xs space-y-2 page-break-inside-avoid bg-white">
                   <div className="flex items-center justify-between border-b border-gray-200 pb-1.5">
                     <span className="font-bold text-gray-900">
-                      Q{idx + 1}. [{q.category.replace('_', ' ').toUpperCase()}] • <span className="capitalize font-normal text-gray-600">{q.difficulty}</span>
+                      Q{idx + 1}. [{getCategory(q.category).label}] • <span className="capitalize font-normal text-gray-600">{q.difficulty}</span>
                     </span>
                     <span className={`font-bold font-mono text-[11px] px-2 py-0.5 rounded ${
-                      isPassed ? 'bg-emerald-100 text-emerald-800' : isPartial ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800'
+                      isPassed ? 'bg-emerald-100 text-emerald-800' : isPartial || isPending(resp) ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800'
                     }`}>
-                      {isPassed ? '✓ PASS' : isPartial ? '½ PARTIAL' : '✗ FAIL'}
+                      {isPassed ? '✓ PASS' : isPartial ? '½ PARTIAL' : isPending(resp) ? 'TO GRADE' : '✗ FAIL'}
                     </span>
                   </div>
 
-                  <p className="font-medium text-gray-900 text-xs">{q.questionText}</p>
+                  <p className="font-medium text-gray-900 text-xs whitespace-pre-line">{q.questionText}</p>
 
                   <div className="bg-gray-50 p-2.5 rounded border border-gray-200 font-mono text-[11px]">
                     <span className="font-bold text-gray-500 block text-[10px] uppercase mb-0.5">Candidate Response:</span>

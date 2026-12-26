@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { BRANDING } from '@/config/branding';
 import styles from './landing.module.css';
+import { enterFullscreen } from '@/lib/fullscreen';
 
 export default function TestLandingPage({
   params,
@@ -17,7 +18,6 @@ export default function TestLandingPage({
   const [loading, setLoading] = useState(true);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [fullscreenNotice, setFullscreenNotice] = useState<string | null>(null);
 
   useEffect(() => {
     fetch(`/api/test/${accessCode}`)
@@ -28,6 +28,9 @@ export default function TestLandingPage({
         } else {
           setSession(data.session);
           setCandidateName(data.session.candidateName || '');
+          if (data.session.expired) {
+            setError('This test link has expired. Please ask your interviewer for a new one.');
+          }
           if (data.session.isLocked || data.session.status === 'completed') {
             router.push(`/test/${accessCode}/submitted`);
           } else if (data.session.status === 'in_progress') {
@@ -51,22 +54,9 @@ export default function TestLandingPage({
 
     setStarting(true);
     setError(null);
-    setFullscreenNotice(null);
 
-    // Request Fullscreen Mode directly within user click handler
-    try {
-      if (document.documentElement.requestFullscreen) {
-        await document.documentElement.requestFullscreen();
-      } else if ((document.documentElement as any).webkitRequestFullscreen) {
-        await (document.documentElement as any).webkitRequestFullscreen();
-      } else if ((document.documentElement as any).msRequestFullscreen) {
-        await (document.documentElement as any).msRequestFullscreen();
-      }
-    } catch (fsErr: any) {
-      console.warn('Fullscreen request failed or restricted by browser:', fsErr);
-      // We still proceed if the browser or device does not support fullscreen,
-      // but if user cancelled, notice is logged.
-    }
+    // Asked inside the click handler, as browsers require. The test page asks again if this fails.
+    await enterFullscreen();
 
     try {
       const res = await fetch(`/api/test/${accessCode}/start`, {
@@ -117,7 +107,7 @@ export default function TestLandingPage({
   }
 
   const template = session?.testTemplate;
-  const totalQuestions = template?.testQuestions?.length || 24;
+  const totalQuestions = session?.questionCount ?? 0;
   const timeLimitMinutes = template?.timeLimitMinutes || 60;
 
   return (
@@ -168,7 +158,7 @@ export default function TestLandingPage({
           <div className={styles.leftInner}>
             <div className={styles.titleWrap}>
               <h1 className={styles.title}>
-                Standard
+                Vezapp
                 <br />
                 <span className={styles.accent}>Data Analyst</span>
                 <br />
@@ -177,7 +167,7 @@ export default function TestLandingPage({
             </div>
 
             <div className={styles.meta}>
-              <span>Official Candidate Assessment</span>
+              <span>{template?.name || 'Official Candidate Assessment'}</span>
               <span className={styles.metaDot} aria-hidden="true" />
               <span>Vezapp Solutions LLP</span>
             </div>
@@ -231,7 +221,7 @@ export default function TestLandingPage({
                   <span>Sections</span>
                 </div>
                 <div className={`${styles.detailValue} ${styles.detailValueSections}`}>
-                  MySQL Theory, MySQL Practical, Excel, Power BI
+                  {(session?.sections || []).join(', ')}
                 </div>
               </div>
             </div>
@@ -320,7 +310,7 @@ export default function TestLandingPage({
                 type="submit"
                 className={styles.startBtn}
                 id="startAssessmentBtn"
-                disabled={starting}
+                disabled={starting || session?.expired}
               >
                 <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                   <path

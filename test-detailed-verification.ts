@@ -1,11 +1,5 @@
 import { validateCandidateSql, executeInEphemeralSandbox } from './src/lib/sandbox';
-import { 
-  normalizeFormula, 
-  evaluateCandidateFormula, 
-  extractFunctionName,
-  isApprovedFunction,
-  APPROVED_EXCEL_FUNCTIONS 
-} from './src/lib/excel-evaluator';
+import { evaluateCandidateFormula } from './src/lib/excel-evaluator';
 
 async function runDetailedVerification() {
   console.log('========================================================================');
@@ -17,7 +11,6 @@ async function runDetailedVerification() {
   // --------------------------------------------------------------------------
   console.log('------------------------------------------------------------------------');
   console.log('PART 1: OUT-OF-SCOPE FUNCTION HANDLING (STRICT FALLBACK VERIFICATION)');
-  console.log('Approved 7 Functions:', APPROVED_EXCEL_FUNCTIONS.join(', '));
   console.log('------------------------------------------------------------------------');
 
   const unapprovedTestCases = [
@@ -30,13 +23,9 @@ async function runDetailedVerification() {
 
   const unapprovedTable: any[] = [];
   unapprovedTestCases.forEach((input) => {
-    const fn = extractFunctionName(input);
-    const approved = isApprovedFunction(fn);
     const result = evaluateCandidateFormula(input, JSON.stringify(['=SUM(B2:B10)']));
     unapprovedTable.push({
       'Candidate Input': input,
-      'Extracted Function': fn,
-      'Is Approved?': approved ? 'YES' : 'NO',
       'Auto-Score Passed?': result.passed,
       'needsManualReview?': result.needsManualReview,
       'System Reason': result.reason,

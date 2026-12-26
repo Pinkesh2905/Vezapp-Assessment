@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { validateQuestion } from '@/lib/validate-question';
 
 export async function GET(
   request: Request,
@@ -35,6 +36,11 @@ export async function PUT(
     const { id } = await params;
     const data = await request.json();
 
+    const invalid = validateQuestion(data);
+    if (invalid) {
+      return NextResponse.json({ success: false, error: invalid }, { status: 400 });
+    }
+
     const question = await db.question.update({
       where: { id },
       data: {
@@ -47,6 +53,7 @@ export async function PUT(
         acceptableFormulas: data.acceptableFormulas ? (typeof data.acceptableFormulas === 'string' ? data.acceptableFormulas : JSON.stringify(data.acceptableFormulas)) : null,
         sampleGridData: data.sampleGridData ? (typeof data.sampleGridData === 'string' ? data.sampleGridData : JSON.stringify(data.sampleGridData)) : null,
         expectedResultSet: data.expectedResultSet ? (typeof data.expectedResultSet === 'string' ? data.expectedResultSet : JSON.stringify(data.expectedResultSet)) : null,
+        schemaReference: data.schemaReference || null,
         orderSensitive: !!data.orderSensitive,
         expectedStatementType: data.expectedStatementType || 'select',
         verificationQuery: data.verificationQuery || null,
@@ -70,6 +77,16 @@ export async function DELETE(
 ) {
   try {
     const { id } = await params;
+
+    // Deleting a question also deletes every answer given to it, which would change old scores
+    const used = await db.candidateResponse.count({ where: { questionId: id } });
+    if (used > 0) {
+      return NextResponse.json(
+        { success: false, error: `This question has answers from ${used} candidate(s), so it cannot be deleted. Edit it instead.` },
+        { status: 409 }
+      );
+    }
+
     await db.question.delete({
       where: { id },
     });

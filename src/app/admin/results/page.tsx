@@ -6,7 +6,8 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Table } from '@/components/ui/Table';
 import { Badge } from '@/components/ui/Badge';
-import { Search, Clock, FileText, ArrowUpDown, AlertTriangle } from 'lucide-react';
+import { SectionChips } from '@/components/admin/SectionChips';
+import { Clock, FileText, ArrowUpDown, AlertTriangle } from 'lucide-react';
 
 export default function ResultsDashboardPage() {
   const [results, setResults] = useState<any[]>([]);
@@ -77,7 +78,7 @@ export default function ResultsDashboardPage() {
       {/* Filter and Search Bar */}
       <div className="bg-white rounded-3xl border border-gray-100/90 shadow-[0_2px_16px_rgba(0,0,0,0.02)] p-4 sm:p-5">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-1.5 overflow-x-auto pb-1 max-w-full">
             {['all', 'completed', 'in_progress', 'not_started'].map((st) => (
               <button
                 key={st}
@@ -93,17 +94,18 @@ export default function ResultsDashboardPage() {
             ))}
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3 w-full md:w-auto">
             <Button
               variant="outline"
               size="sm"
               onClick={() => setSortBy(sortBy === 'date' ? 'score' : 'date')}
+              className="w-full sm:w-auto justify-between sm:justify-center"
               icon={<ArrowUpDown className="w-3.5 h-3.5 text-gray-500" />}
             >
-              Sort by: <strong className="ml-1 capitalize text-gray-900">{sortBy}</strong>
+              Sort: <strong className="ml-1 capitalize text-gray-900">{sortBy}</strong>
             </Button>
 
-            <div className="w-48 sm:w-60">
+            <div className="w-full sm:w-60">
               <Input
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
@@ -115,107 +117,172 @@ export default function ResultsDashboardPage() {
         </div>
       </div>
 
-      {/* Main Table */}
+      {/* Content: Mobile Stacked Cards (<md) vs Desktop Table (>=md) */}
       {loading ? (
         <div className="p-16 text-center text-sm text-gray-400 bg-white rounded-3xl border border-gray-100/90 shadow-[0_4px_24px_rgba(0,0,0,0.02)]">
           <div className="animate-spin w-6 h-6 border-2 border-[#12C9C0] border-t-transparent rounded-full mx-auto mb-3" />
           Loading candidate assessment results...
         </div>
+      ) : filteredResults.length === 0 ? (
+        <div className="p-12 text-center text-sm text-gray-400 bg-white rounded-3xl border border-gray-100/90 shadow-[0_4px_24px_rgba(0,0,0,0.02)]">
+          No assessment records found matching your filters.
+        </div>
       ) : (
-        <Table
-          headers={['Candidate', 'Assigned Test', 'Overall Score', 'Section Scores', 'Time Spent', 'Status', 'Audit Flags', 'Actions']}
-          emptyText="No assessment records found matching your filters."
-        >
-          {filteredResults.map((r) => (
-            <tr key={r.id} className="hover:bg-[#F8FBFC] transition-colors">
-              <td className="px-5 py-4">
-                <p className="text-xs sm:text-sm font-bold text-gray-900">{r.candidateName}</p>
-                {r.candidateEmail && <p className="text-xs text-gray-400 font-medium">{r.candidateEmail}</p>}
-                <p className="text-[11px] text-gray-400 mt-0.5">{r.roleAppliedFor || 'Data Analyst'}</p>
-              </td>
-
-              <td className="px-5 py-4 whitespace-nowrap text-xs text-gray-800 font-bold">
-                {r.templateName}
-              </td>
-
-              <td className="px-5 py-4 whitespace-nowrap">
-                <div className="flex items-center gap-2">
-                  {getScoreBadge(r.scorePercentage, r.status)}
-                  {r.status === 'completed' && (
-                    <span className="text-[11px] text-gray-400 font-mono font-medium">
-                      ({r.passedCount}/{r.totalQuestions})
-                    </span>
-                  )}
-                </div>
-                {r.pendingReviewCount > 0 && (
-                  <span className="inline-block mt-1 text-[10px] text-amber-800 bg-amber-50 px-2 py-0.5 rounded-full font-bold border border-amber-200">
-                    {r.pendingReviewCount} pending review
-                  </span>
-                )}
-              </td>
-
-              <td className="px-5 py-4 text-xs text-gray-600">
-                {r.status === 'completed' ? (
-                  <div className="flex flex-wrap gap-1 text-[10px] font-mono font-semibold">
-                    <span className="bg-blue-50 text-blue-800 px-2 py-0.5 rounded-full border border-blue-100" title="MySQL Theory">
-                      SQL Th: {r.sectionScores?.mysql_theory?.passed}/{r.sectionScores?.mysql_theory?.total}
-                    </span>
-                    <span className="bg-[#E6FAF8] text-[#0F9688] px-2 py-0.5 rounded-full border border-teal-100" title="MySQL Practical">
-                      SQL Pr: {r.sectionScores?.mysql_practical?.passed}/{r.sectionScores?.mysql_practical?.total}
-                    </span>
-                    <span className="bg-amber-50 text-amber-800 px-2 py-0.5 rounded-full border border-amber-100" title="Excel Formula">
-                      Excel: {r.sectionScores?.excel_formula?.passed}/{r.sectionScores?.excel_formula?.total}
-                    </span>
-                    <span className="bg-purple-50 text-purple-800 px-2 py-0.5 rounded-full border border-purple-100" title="Power BI">
-                      PBI: {r.sectionScores?.powerbi_looker?.passed}/{r.sectionScores?.powerbi_looker?.total}
-                    </span>
+        <>
+          {/* Mobile Stacked Cards View (<md) */}
+          <div className="space-y-3.5 block md:hidden">
+            {filteredResults.map((r) => (
+              <div
+                key={r.id}
+                className="bg-white rounded-2xl border border-gray-100/90 shadow-[0_2px_14px_rgba(0,0,0,0.03)] p-4 space-y-3"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-gray-900 truncate">{r.candidateName}</p>
+                    {r.candidateEmail && (
+                      <p className="text-xs text-gray-400 font-medium truncate">{r.candidateEmail}</p>
+                    )}
+                    <p className="text-[11px] text-gray-500 font-medium mt-0.5">
+                      {r.roleAppliedFor || 'Data Analyst'} • <span className="font-bold text-gray-700">{r.templateName}</span>
+                    </p>
                   </div>
-                ) : (
-                  <span className="text-gray-400 text-xs">--</span>
-                )}
-              </td>
 
-              <td className="px-5 py-4 whitespace-nowrap text-xs text-gray-700 font-medium">
-                {r.timeTakenMinutes > 0 ? (
-                  <span className="inline-flex items-center gap-1.5 bg-gray-50 px-2.5 py-1 rounded-full border border-gray-100 font-mono text-xs">
-                    <Clock className="w-3.5 h-3.5 text-gray-400" />
-                    {r.timeTakenMinutes} mins
-                  </span>
-                ) : (
-                  <span className="text-gray-400">--</span>
-                )}
-              </td>
+                  <div className="flex flex-col items-end gap-1 shrink-0">
+                    {getScoreBadge(r.scorePercentage, r.status)}
+                    <span className="text-[10.5px] text-gray-400 font-mono">
+                      {r.status === 'completed' ? `${r.passedCount}/${r.totalQuestions}` : r.status.replace('_', ' ')}
+                    </span>
+                    {r.pendingReviewCount > 0 && (
+                      <span className="text-[10px] text-amber-800 font-bold">{r.pendingReviewCount} pending review</span>
+                    )}
+                  </div>
+                </div>
 
-              <td className="px-5 py-4 whitespace-nowrap">
-                {r.status === 'completed' ? (
-                  <Badge variant="teal" size="sm">Completed</Badge>
-                ) : r.status === 'in_progress' ? (
-                  <Badge variant="amber" size="sm">In Progress</Badge>
-                ) : (
-                  <Badge variant="gray" size="sm">Not Started</Badge>
+                {/* Section breakdown badges */}
+                {r.status === 'completed' && (
+                  <div className="p-2.5 bg-[#F8FBFC] rounded-xl border border-gray-100 space-y-1.5">
+                    <div className="flex items-center justify-between text-[11px] text-gray-500 font-semibold">
+                      <span>Section Scores:</span>
+                      {r.timeTakenMinutes > 0 && (
+                        <span className="flex items-center gap-1 font-mono text-gray-600">
+                          <Clock className="w-3 h-3 text-gray-400" />
+                          {r.timeTakenMinutes} mins
+                        </span>
+                      )}
+                    </div>
+                    <SectionChips scores={r.sectionScores} />
+                  </div>
                 )}
-              </td>
 
-              <td className="px-5 py-4 whitespace-nowrap text-xs">
-                {r.tabSwitchCount > 0 ? (
-                  <span className="inline-flex items-center gap-1.5 text-amber-800 bg-amber-50 px-2.5 py-1 rounded-full text-[11px] font-bold border border-amber-200">
-                    <AlertTriangle className="w-3 h-3 text-amber-600" /> {r.tabSwitchCount} tab switches
-                  </span>
-                ) : (
-                  <span className="text-gray-400 font-medium text-xs">None</span>
+                {/* Tab switch warning if any */}
+                {r.tabSwitchCount > 0 && (
+                  <div className="text-[11px] font-bold text-amber-800 bg-amber-50 px-2.5 py-1 rounded-xl border border-amber-200 flex items-center gap-1.5">
+                    <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                    <span>{r.tabSwitchCount} anti-cheat tab switches detected</span>
+                  </div>
                 )}
-              </td>
 
-              <td className="px-5 py-4 whitespace-nowrap">
-                <Link href={`/admin/candidates/${r.id}`}>
-                  <Button variant="outline" size="sm" icon={<FileText className="w-3.5 h-3.5 text-gray-600" />}>
-                    View Report
-                  </Button>
-                </Link>
-              </td>
-            </tr>
-          ))}
-        </Table>
+                <div className="pt-2 border-t border-gray-50">
+                  <Link href={`/admin/candidates/${r.id}`} className="block w-full">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full !min-h-[44px]"
+                      icon={<FileText className="w-3.5 h-3.5 text-gray-600" />}
+                    >
+                      View Detailed Evaluation Report
+                    </Button>
+                  </Link>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop Table View (>=md) */}
+          <div className="hidden md:block">
+            <Table
+              headers={['Candidate', 'Assigned Test', 'Overall Score', 'Section Scores', 'Time Spent', 'Status', 'Audit Flags', 'Actions']}
+              emptyText="No assessment records found matching your filters."
+            >
+              {filteredResults.map((r) => (
+                <tr key={r.id} className="hover:bg-[#F8FBFC] transition-colors">
+                  <td className="px-5 py-4">
+                    <p className="text-xs sm:text-sm font-bold text-gray-900">{r.candidateName}</p>
+                    {r.candidateEmail && <p className="text-xs text-gray-400 font-medium">{r.candidateEmail}</p>}
+                    <p className="text-[11px] text-gray-400 mt-0.5">{r.roleAppliedFor || 'Data Analyst'}</p>
+                  </td>
+
+                  <td className="px-5 py-4 whitespace-nowrap text-xs text-gray-800 font-bold">
+                    {r.templateName}
+                  </td>
+
+                  <td className="px-5 py-4 whitespace-nowrap">
+                    <div className="flex items-center gap-2">
+                      {getScoreBadge(r.scorePercentage, r.status)}
+                      {r.status === 'completed' && (
+                        <span className="text-[11px] text-gray-400 font-mono font-medium">
+                          ({r.passedCount}/{r.totalQuestions})
+                        </span>
+                      )}
+                    </div>
+                    {r.pendingReviewCount > 0 && (
+                      <span className="inline-block mt-1 text-[10px] text-amber-800 bg-amber-50 px-2 py-0.5 rounded-full font-bold border border-amber-200">
+                        {r.pendingReviewCount} pending review
+                      </span>
+                    )}
+                  </td>
+
+                  <td className="px-5 py-4 text-xs text-gray-600">
+                    {r.status === 'completed' ? (
+                      <SectionChips scores={r.sectionScores} />
+                    ) : (
+                      <span className="text-gray-400 text-xs">--</span>
+                    )}
+                  </td>
+
+                  <td className="px-5 py-4 whitespace-nowrap text-xs text-gray-700 font-medium">
+                    {r.timeTakenMinutes > 0 ? (
+                      <span className="inline-flex items-center gap-1.5 bg-gray-50 px-2.5 py-1 rounded-full border border-gray-100 font-mono text-xs">
+                        <Clock className="w-3.5 h-3.5 text-gray-400" />
+                        {r.timeTakenMinutes} mins
+                      </span>
+                    ) : (
+                      <span className="text-gray-400">--</span>
+                    )}
+                  </td>
+
+                  <td className="px-5 py-4 whitespace-nowrap">
+                    {r.status === 'completed' ? (
+                      <Badge variant="teal" size="sm">Completed</Badge>
+                    ) : r.status === 'in_progress' ? (
+                      <Badge variant="amber" size="sm">In Progress</Badge>
+                    ) : (
+                      <Badge variant="gray" size="sm">Not Started</Badge>
+                    )}
+                  </td>
+
+                  <td className="px-5 py-4 whitespace-nowrap text-xs">
+                    {r.tabSwitchCount > 0 ? (
+                      <span className="inline-flex items-center gap-1.5 text-amber-800 bg-amber-50 px-2.5 py-1 rounded-full text-[11px] font-bold border border-amber-200">
+                        <AlertTriangle className="w-3 h-3 text-amber-600" /> {r.tabSwitchCount} tab switches
+                      </span>
+                    ) : (
+                      <span className="text-gray-400 font-medium text-xs">None</span>
+                    )}
+                  </td>
+
+                  <td className="px-5 py-4 whitespace-nowrap">
+                    <Link href={`/admin/candidates/${r.id}`}>
+                      <Button variant="outline" size="sm" icon={<FileText className="w-3.5 h-3.5 text-gray-600" />}>
+                        View Report
+                      </Button>
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </Table>
+          </div>
+        </>
       )}
     </div>
   );
